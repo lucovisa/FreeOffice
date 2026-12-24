@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=FreeOffice
+GenericName=Office Suite
+Comment=Free office suite (Writer, Calc, Impress)
+Exec=freeoffice %F
+Icon=freeoffice
+Terminal=false
+Categories=Office;WordProcessor;Spreadsheet;Presentation;
+MimeType=application/vnd.oasis.opendocument.text;application/vnd.oasis.opendocument.spreadsheet;application/vnd.oasis.opendocument.presentation;application/vnd.openxmlformats-officedocument.wordprocessingml.document;application/vnd.openxmlformats-officedocument.spreadsheetml.sheet;
+StartupNotify=true
