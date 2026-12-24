@@ -8,54 +8,17 @@ on:
 
 jobs:
   linux:
-    name: linux-${{ matrix.name }}
     runs-on: ubuntu-24.04
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: ubuntu-22.04
-            image: ubuntu:22.04
-            install: |
-              apt-get update
-              apt-get install -y cmake ninja-build g++ pkg-config \
-                qt6-base-dev qt6-pdf-dev qt6-svg-dev libzip-dev
-          - name: ubuntu-24.04
-            image: ubuntu:24.04
-            install: |
-              apt-get update
-              apt-get install -y cmake ninja-build g++ pkg-config \
-                qt6-base-dev qt6-pdf-dev qt6-svg-dev libzip-dev
-          - name: debian-12
-            image: debian:12
-            install: |
-              apt-get update
-              apt-get install -y cmake ninja-build g++ pkg-config \
-                qt6-base-dev qt6-svg-dev libzip-dev
-          - name: fedora-40
-            image: fedora:40
-            install: |
-              dnf install -y cmake ninja-build gcc-c++ pkgconf-pkg-config \
-                qt6-qtbase-devel qt6-qtsvg-devel libzip-devel
-          - name: fedora-41
-            image: fedora:41
-            install: |
-              dnf install -y cmake ninja-build gcc-c++ pkgconf-pkg-config \
-                qt6-qtbase-devel qt6-qtsvg-devel libzip-devel
-          - name: arch
-            image: archlinux:latest
-            install: |
-              pacman -Sy --noconfirm cmake ninja gcc pkgconf \
-                qt6-base qt6-svg libzip
-
-    container:
-      image: ${{ matrix.image }}
-
     steps:
       - uses: actions/checkout@v4
 
       - name: install deps
-        run: ${{ matrix.install }}
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            cmake ninja-build g++ pkg-config \
+            qt6-base-dev qt6-svg-dev libzip-dev \
+            patchelf zip
 
       - name: configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -63,11 +26,82 @@ jobs:
       - name: build
         run: cmake --build build --parallel
 
+      - name: stage portable folder
+        run: |
+          STAGE=$PWD/stage/FreeOffice-linux-x86_64
+          mkdir -p $STAGE/lib $STAGE/plugins/platforms
+          mkdir -p $STAGE/plugins/imageformats $STAGE/plugins/styles
+          mkdir -p $STAGE/plugins/xcbglintegrations $STAGE/plugins/wayland-shell-integration
+          mkdir -p $STAGE/cache $STAGE/config $STAGE/data $STAGE/state
+
+          # бинарник
+          cp build/freeoffice $STAGE/freeoffice
+          chmod +x $STAGE/freeoffice
+
+          # маркер портативного режима
+          touch $STAGE/.portable
+
+          # qt библиотеки
+          for lib in Core Gui Widgets Svg DBus Network; do
+              src=$(ldconfig -p | awk "/libQt6${lib}\.so\.6 /{print \$NF; exit}")
+              [ -n "$src" ] && cp -L "$src" $STAGE/lib/
+          done
+
+          # системные зависимости qt (xcb, wayland и т.д.)
+          ldd build/freeoffice | awk '/=>/ && !/not found/ {print $3}' | \
+            while read so; do
+              case "$so" in
+                /lib/*|/usr/lib/*)
+                  # пропускаем совсем системные (glibc, libm, libpthread)
+                  base=$(basename "$so")
+                  case "$base" in
+                    libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|ld-linux*)
+                      continue ;;
+                  esac
+                  [ -f "$STAGE/lib/$base" ] || cp -L "$so" $STAGE/lib/
+                  ;;
+              esac
+            done
+
+          # libzip
+          src=$(ldconfig -p | awk '/libzip\.so\.5 /{print $NF; exit}')
+          [ -n "$src" ] && cp -L "$src" $STAGE/lib/
+
+          # qt плагины
+          QT_PLUGINS=$(qmake6 -query QT_INSTALL_PLUGINS)
+          cp -L $QT_PLUGINS/platforms/libqxcb.so        $STAGE/plugins/platforms/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/platforms/libqwayland*.so   $STAGE/plugins/platforms/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/imageformats/*.so           $STAGE/plugins/imageformats/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/styles/*.so                 $STAGE/plugins/styles/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/xcbglintegrations/*.so      $STAGE/plugins/xcbglintegrations/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/wayland-shell-integration/*.so \
+                $STAGE/plugins/wayland-shell-integration/ 2>/dev/null || true
+
+          # запускалка
+          cat > $STAGE/freeoffice.sh <<'EOF'
+          #!/bin/sh
+          HERE="$(dirname "$(readlink -f "$0")")"
+          export LD_LIBRARY_PATH="$HERE/lib:$LD_LIBRARY_PATH"
+          export QT_PLUGIN_PATH="$HERE/plugins"
+          export FREE_OFFICE_PORTABLE=1
+          export XDG_CACHE_HOME="$HERE/cache"
+          export XDG_CONFIG_HOME="$HERE/config"
+          export XDG_DATA_HOME="$HERE/data"
+          export XDG_STATE_HOME="$HERE/state"
+          exec "$HERE/freeoffice" "$@"
+          EOF
+          chmod +x $STAGE/freeoffice.sh
+
+      - name: pack zip
+        run: |
+          cd stage
+          zip -r ../FreeOffice-linux-x86_64.zip FreeOffice-linux-x86_64
+
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: freeoffice-${{ matrix.name }}
-          path: build/freeoffice
+          name: freeoffice-linux-x86_64
+          path: FreeOffice-linux-x86_64.zip
           if-no-files-found: error
 
   android:
