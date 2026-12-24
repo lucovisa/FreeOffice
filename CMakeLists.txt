@@ -9,9 +9,12 @@ set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Svg)
 if(NOT ANDROID)
-    find_package(Qt6 REQUIRED COMPONENTS Pdf)
+    find_package(Qt6 QUIET COMPONENTS Pdf)
 endif()
-find_package(libzip REQUIRED)
+
+# libzip через pkg-config обходит сломанный cmake конфиг ubuntu
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(LIBZIP REQUIRED IMPORTED_TARGET libzip)
 
 set(SOURCES
     src/core/main.cpp
@@ -35,8 +38,13 @@ set(SOURCES
 
 qt_add_executable(freeoffice MANUAL_FINALIZATION ${SOURCES})
 target_include_directories(freeoffice PRIVATE src)
-target_link_libraries(freeoffice PRIVATE Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg zip)
-if(NOT ANDROID)
+target_link_libraries(freeoffice PRIVATE
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg
+    PkgConfig::LIBZIP
+)
+
+# pdf опционален и не используется в коде
+if(NOT ANDROID AND Qt6Pdf_FOUND)
     target_link_libraries(freeoffice PRIVATE Qt6::Pdf)
 endif()
 

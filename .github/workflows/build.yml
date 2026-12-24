@@ -8,17 +8,54 @@ on:
 
 jobs:
   linux:
+    name: linux-${{ matrix.name }}
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: ubuntu-22.04
+            image: ubuntu:22.04
+            install: |
+              apt-get update
+              apt-get install -y cmake ninja-build g++ pkg-config \
+                qt6-base-dev qt6-pdf-dev qt6-svg-dev libzip-dev
+          - name: ubuntu-24.04
+            image: ubuntu:24.04
+            install: |
+              apt-get update
+              apt-get install -y cmake ninja-build g++ pkg-config \
+                qt6-base-dev qt6-pdf-dev qt6-svg-dev libzip-dev
+          - name: debian-12
+            image: debian:12
+            install: |
+              apt-get update
+              apt-get install -y cmake ninja-build g++ pkg-config \
+                qt6-base-dev qt6-svg-dev libzip-dev
+          - name: fedora-40
+            image: fedora:40
+            install: |
+              dnf install -y cmake ninja-build gcc-c++ pkgconf-pkg-config \
+                qt6-qtbase-devel qt6-qtsvg-devel libzip-devel
+          - name: fedora-41
+            image: fedora:41
+            install: |
+              dnf install -y cmake ninja-build gcc-c++ pkgconf-pkg-config \
+                qt6-qtbase-devel qt6-qtsvg-devel libzip-devel
+          - name: arch
+            image: archlinux:latest
+            install: |
+              pacman -Sy --noconfirm cmake ninja gcc pkgconf \
+                qt6-base qt6-svg libzip
+
+    container:
+      image: ${{ matrix.image }}
+
     steps:
       - uses: actions/checkout@v4
 
       - name: install deps
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            cmake ninja-build g++ pkg-config \
-            qt6-base-dev qt6-pdf-dev qt6-svg-dev \
-            libzip-dev
+        run: ${{ matrix.install }}
 
       - name: configure
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -29,8 +66,9 @@ jobs:
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: freeoffice-linux
+          name: freeoffice-${{ matrix.name }}
           path: build/freeoffice
+          if-no-files-found: error
 
   android:
     runs-on: ubuntu-24.04
@@ -79,8 +117,7 @@ jobs:
         run: cmake --build build-android --parallel
 
       - name: package apk
-        run: |
-          cmake --build build-android --target apk
+        run: cmake --build build-android --target apk
 
       - name: upload
         uses: actions/upload-artifact@v4
