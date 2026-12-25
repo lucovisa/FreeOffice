@@ -19,7 +19,7 @@ QVariant CalcModel::data(const QModelIndex& idx, int role) const {
 
 bool CalcModel::setData(const QModelIndex& idx, const QVariant& v, int role) {
     if (role != Qt::EditRole) return false;
-    // явный тип — иначе append({}) неоднозначен в qt6
+    // явный тип иначе append неоднозначен в qt6
     while (m_doc->cells.size() <= idx.row())
         m_doc->cells.append(QVector<QString>{});
     auto& row = m_doc->cells[idx.row()];

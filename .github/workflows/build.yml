@@ -41,12 +41,26 @@ jobs:
           touch $STAGE/.portable
           cp icon.svg $STAGE/icons/freeoffice.svg
 
-          # копируем только не-системные so
-          ldd build/freeoffice | awk '/=>/ && !/not found/ {print $3}' | \
+          # qt плагины
+          QT_PLUGINS=$(qmake6 -query QT_INSTALL_PLUGINS)
+          cp -L $QT_PLUGINS/platforms/libqxcb.so $STAGE/plugins/platforms/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/platforms/libqwayland*.so $STAGE/plugins/platforms/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/imageformats/*.so $STAGE/plugins/imageformats/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/styles/*.so $STAGE/plugins/styles/ 2>/dev/null || true
+
+          # собираем зависимости бинарника и плагинов
+          find $STAGE -name '*.so' -o -name '*.so.*' -o -name 'freeoffice' | \
+            xargs ldd 2>/dev/null | awk '/=>/ && !/not found/ {print $3}' | sort -u | \
             while read so; do
               base=$(basename "$so")
+              # пропускаем совсем системные
               case "$base" in
-                libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|ld-linux*|libstdc++.*|libgcc_s.*|libGL*|libEGL*|libdrm*|libgbm*|libxcb*|libX11*|libXext*|libXau*|libXdmcp*|libbsd*|libmd*|libsystemd*|libudev*|libcap*|libgcrypt*|libgpg*|liblzma*|libzstd*|libz.so.*)
+                libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|ld-linux*|libstdc++.*|libgcc_s.*)
+                  continue ;;
+              esac
+              # системные gl/graphics/wayland оставляем системе
+              case "$base" in
+                libGL*|libEGL*|libdrm*|libgbm*|libxcb*|libX11*|libXext*|libXau*|libXdmcp*|libbsd*|libmd*|libsystemd*|libudev*|libcap*|libgcrypt*|libgpg*|liblzma*|libzstd*|libz.so.*|libwayland-*|libxkbcommon*)
                   continue ;;
               esac
               [ -f "$STAGE/lib/$base" ] || cp -L "$so" $STAGE/lib/
@@ -56,26 +70,19 @@ jobs:
           src=$(ldconfig -p | awk '/libzip\.so\.5 /{print $NF; exit}')
           [ -n "$src" ] && cp -L "$src" $STAGE/lib/
 
-          # qt плагины из версии которой собирали
-          QT_PLUGINS=$(qmake6 -query QT_INSTALL_PLUGINS)
-          cp -L $QT_PLUGINS/platforms/libqxcb.so $STAGE/plugins/platforms/ 2>/dev/null || true
-          cp -L $QT_PLUGINS/platforms/libqwayland*.so $STAGE/plugins/platforms/ 2>/dev/null || true
-          cp -L $QT_PLUGINS/imageformats/*.so $STAGE/plugins/imageformats/ 2>/dev/null || true
-          cp -L $QT_PLUGINS/styles/*.so $STAGE/plugins/styles/ 2>/dev/null || true
-
-          # запускалка с уведомлением об ошибке
+          # запускалка
           cat > $STAGE/freeoffice.sh <<'EOF'
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
-          export LD_LIBRARY_PATH="$HERE/lib"
           export QT_PLUGIN_PATH="$HERE/plugins"
+          export QT_QPA_PLATFORM_PLUGIN_PATH="$HERE/plugins/platforms"
           export FREE_OFFICE_PORTABLE=1
           export XDG_CACHE_HOME="$HERE/cache"
           export XDG_CONFIG_HOME="$HERE/config"
           export XDG_DATA_HOME="$HERE/data"
           export XDG_STATE_HOME="$HERE/state"
           export TMPDIR="$HERE/tmp"
-          "$HERE/freeoffice" "$@"
+          LD_LIBRARY_PATH="$HERE/lib" "$HERE/freeoffice" "$@"
           rc=$?
           if [ $rc -ne 0 ]; then
             MSG="FreeOffice exited with code $rc"
@@ -106,12 +113,12 @@ jobs:
           EOF
           chmod +x $STAGE/freeoffice.desktop
 
-      # загружаем папку, github сам упакует в zip один уровень
+      # загружаем папку как есть, без вложенного zip
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: freeoffice-linux-x86_64
-          path: stage/FreeOffice-linux-x86_64/
+          name: FreeOffice
+          path: stage/FreeOffice-linux-x86_64
           if-no-files-found: error
 
   android:
@@ -167,5 +174,5 @@ jobs:
       - name: upload
         uses: actions/upload-artifact@v4
         with:
-          name: freeoffice-android
+          name: FreeOffice-apk
           path: build-android/android-build/**/*.apk
