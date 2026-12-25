@@ -84,4 +84,4 @@ WriterView::WriterView(WriterDocument* doc, QWidget* parent)
 
 void WriterView::onTextChanged() {
     m_doc->setText(m_edit->toPlainText());
-}ч
+}
