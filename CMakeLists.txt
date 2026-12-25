@@ -36,6 +36,17 @@ set(SOURCES
     src/ui/Ribbon.cpp
 )
 
+set(CLI_SOURCES
+    src/cli/main.cpp
+    src/core/Document.cpp
+    src/writer/WriterDocument.cpp
+    src/io/FileFormat.cpp
+    src/io/OdfFormat.cpp
+    src/io/DocxFormat.cpp
+    src/io/FormatRegistry.cpp
+)
+
+# гуи бинарник
 qt_add_executable(freeoffice MANUAL_FINALIZATION ${SOURCES})
 target_include_directories(freeoffice PRIVATE src)
 target_link_libraries(freeoffice PRIVATE
@@ -53,6 +64,17 @@ qt_add_resources(freeoffice "app_resources"
     PREFIX "/"
     FILES icon.svg
 )
+
+# терминальная версия только для linux
+if(NOT ANDROID)
+    qt_add_executable(freeoffice-cli MANUAL_FINALIZATION ${CLI_SOURCES})
+    target_include_directories(freeoffice-cli PRIVATE src)
+    target_link_libraries(freeoffice-cli PRIVATE
+        Qt6::Core Qt6::Gui
+        PkgConfig::LIBZIP
+    )
+    qt_finalize_executable(freeoffice-cli)
+endif()
 
 # установка для linux
 if(NOT ANDROID)
