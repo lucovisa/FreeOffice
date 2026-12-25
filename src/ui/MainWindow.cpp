@@ -15,6 +15,7 @@
 #include <QVBoxLayout>
 #include <QMenuBar>
 #include <QMenu>
+#include <QTabBar>
 #include <QFileInfo>
 #include <QMessageBox>
 #include <QStatusBar>
@@ -26,12 +27,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     resize(1280, 800);
 
     auto* fileMenu = menuBar()->addMenu(T("menu.file"));
-    fileMenu->addAction(T("file.new"),     this, &MainWindow::newWriter,   QKeySequence("Ctrl+N"));
-    fileMenu->addAction(T("file.open"),    this, &MainWindow::onOpen,      QKeySequence("Ctrl+O"));
-    fileMenu->addAction(T("file.save"),    this, &MainWindow::onSave,      QKeySequence("Ctrl+S"));
-    fileMenu->addAction(T("file.saveAs"),  this, &MainWindow::onSaveAs,    QKeySequence("Ctrl+Shift+S"));
+    fileMenu->addAction(T("file.new"),    QKeySequence("Ctrl+N"),       this, &MainWindow::newWriter);
+    fileMenu->addAction(T("file.open"),   QKeySequence("Ctrl+O"),       this, &MainWindow::onOpen);
+    fileMenu->addAction(T("file.save"),   QKeySequence("Ctrl+S"),       this, &MainWindow::onSave);
+    fileMenu->addAction(T("file.saveAs"), QKeySequence("Ctrl+Shift+S"), this, &MainWindow::onSaveAs);
     fileMenu->addSeparator();
-    fileMenu->addAction(T("file.exit"),    this, &QWidget::close,          QKeySequence("Ctrl+Q"));
+    fileMenu->addAction(T("file.exit"),   QKeySequence("Ctrl+Q"),       this, &QWidget::close);
 
     auto* helpMenu = menuBar()->addMenu(T("menu.help"));
     helpMenu->addAction(T("dialog.about"), this, &MainWindow::onAbout);
@@ -196,8 +197,6 @@ void MainWindow::onLanguageChanged(const QString& code) {
     QSettings s("FreeOffice", "FreeOffice");
     s.setValue("ui/language", code);
     I18n::instance().setLanguage(code);
-    // перезапуск окна
-    close();
-    // простое решение — переоткрыть через qApp
-    QMetaObject::invokeMethod(qApp, "quit", Qt::QueuedConnection);
+    QMessageBox::information(this, T("app.title"),
+        "Language changed. Please restart FreeOffice.");
 }
