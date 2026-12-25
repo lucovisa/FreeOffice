@@ -7,8 +7,8 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QSettings>
+#include <QIcon>
 
-// appDir через argv[0] до создания qapplication
 static QString appDirFromArgv(const char* argv0) {
     QFileInfo fi(QFile::decodeName(argv0));
     QString abs = fi.canonicalFilePath();
@@ -16,7 +16,6 @@ static QString appDirFromArgv(const char* argv0) {
     return QFileInfo(abs).absolutePath();
 }
 
-// портативный режим все пишется рядом с бинарником
 static void enablePortableMode(const QString& appDir) {
     const QString portable = appDir + "/.portable";
     if (!QFile::exists(portable) &&
@@ -33,7 +32,6 @@ static void enablePortableMode(const QString& appDir) {
     for (const char* sub : {"cache", "config", "data", "state", "tmp", "mods"})
         QDir(appDir).mkpath(sub);
 
-    // автоочистка tmp если превышен лимит
     QSettings s(appDir + "/config/freeoffice.ini", QSettings::IniFormat);
     const bool autoClean = s.value("portable/tmpAutoClean", true).toBool();
     const qint64 limitMb = s.value("portable/tmpLimitMb", 10).toInt();
@@ -51,11 +49,12 @@ static void enablePortableMode(const QString& appDir) {
 }
 
 int main(int argc, char** argv) {
-    // appDir до qapplication
     const QString appDir = appDirFromArgv(argv[0]);
     enablePortableMode(appDir);
 
     Application app(argc, argv);
+    // иконка приложения из ресурсов
+    app.setWindowIcon(QIcon(":/icon.svg"));
     FormatRegistry::registerBuiltin();
 
     QCommandLineParser parser;

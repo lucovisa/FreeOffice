@@ -18,6 +18,7 @@ private slots:
     void onOpen();
     void onSave();
     void onSaveAs();
+    void onAbout();
 
 private:
     QWidget* viewFor(Document* doc);
