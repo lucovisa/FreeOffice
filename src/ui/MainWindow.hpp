@@ -19,11 +19,16 @@ private slots:
     void onSave();
     void onSaveAs();
     void onAbout();
+    void onThemeAuto();
+    void onThemeLight();
+    void onThemeDark();
+    void onLanguageChanged(const QString& code);
 
 private:
     QWidget* viewFor(Document* doc);
     void addTab(QWidget* view, Document* doc, const QString& title);
     Document* docFor(QWidget* view);
+    void rebuildUi();
 
     QTabWidget* m_tabs;
     StartPage*  m_start;

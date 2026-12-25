@@ -1,5 +1,7 @@
 #include "Application.hpp"
 #include "ui/MainWindow.hpp"
+#include "ui/theme.hpp"
+#include "core/i18n.hpp"
 #include "io/FormatRegistry.hpp"
 #include <QCommandLineParser>
 #include <QDir>
@@ -29,7 +31,7 @@ static void enablePortableMode(const QString& appDir) {
     qputenv("XDG_STATE_HOME",  base + "/state");
     qputenv("TMPDIR",          base + "/tmp");
 
-    for (const char* sub : {"cache", "config", "data", "state", "tmp", "mods"})
+    for (const char* sub : {"cache", "config", "data", "state", "tmp", "mods", "languages"})
         QDir(appDir).mkpath(sub);
 
     QSettings s(appDir + "/config/freeoffice.ini", QSettings::IniFormat);
@@ -53,9 +55,15 @@ int main(int argc, char** argv) {
     enablePortableMode(appDir);
 
     Application app(argc, argv);
-    // иконка приложения из ресурсов
     app.setWindowIcon(QIcon(":/icon.svg"));
     FormatRegistry::registerBuiltin();
+
+    // языки лежат в languages рядом с бинарником
+    const QString langDir = qEnvironmentVariable(
+        "FREE_OFFICE_LANG_DIR", appDir + "/languages");
+    I18n::instance().loadAll(langDir);
+
+    applyTheme();
 
     QCommandLineParser parser;
     parser.addPositionalArgument("files", "Files to open");
