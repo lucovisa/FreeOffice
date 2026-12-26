@@ -1,6 +1,8 @@
 #pragma once
 #include <QWidget>
 class QTabWidget;
+class QComboBox;
+class QFontComboBox;
 
 class Ribbon : public QWidget {
     Q_OBJECT
@@ -25,6 +27,7 @@ signals:
     void themeAutoClicked();
     void themeLightClicked();
     void themeDarkClicked();
+    void fontChanged(const QString& family, int size);
     void languageChanged(const QString& code);
 
 private:
@@ -33,4 +36,5 @@ private:
     QWidget* makeLayoutTab();
     QWidget* makeReviewTab();
     QWidget* makeViewTab();
+    QTabWidget* m_tabs = nullptr;
 };

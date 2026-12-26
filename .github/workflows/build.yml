@@ -40,7 +40,6 @@ jobs:
           chmod +x $STAGE/freeoffice
           touch $STAGE/.portable
           cp icon.svg $STAGE/icons/freeoffice.svg
-          cp icon.svg $STAGE/freeoffice.svg
 
           # языки: в репо lang а в сборке languages
           if [ -d lang ]; then
@@ -195,3 +194,4 @@ jobs:
         with:
           name: FreeOffice-apk
           path: build-android/android-build/**/*.apk
+          

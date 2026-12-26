@@ -56,7 +56,7 @@
   "status.saved": "Saved",
   "status.saving": "Saving...",
   "dialog.about": "About FreeOffice",
-  "dialog.about.text": "<b>FreeOffice 0.1.0</b><br>Free office suite for Linux and Android<br>License: GPLv3",
+  "dialog.about.text": "<b>FreeOffice 0.1.0</b><br><br>FreeOffice is a free, open-source software suite. Work with text documents, spreadsheets, and presentations on your computer or smartphone, all within a single, user-friendly interface. The application supports .odt, .docx, .xlsx, and .pptx file formats, and allows for exporting to PDF.<br><br><b>License:</b> GPLv3",
   "dialog.error": "Error",
   "dialog.cannotOpen": "Cannot open:",
   "dialog.cannotSave": "Cannot save"

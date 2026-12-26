@@ -21,10 +21,16 @@
 #include <QStatusBar>
 #include <QApplication>
 #include <QSettings>
+#include <QTextEdit>
+#include <QIcon>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setWindowTitle(T("app.title"));
+    setWindowIcon(QIcon(":/icon.svg"));
     resize(1280, 800);
+
+    // применяем тему сразу при старте
+    applyTheme();
 
     auto* fileMenu = menuBar()->addMenu(T("menu.file"));
     fileMenu->addAction(T("file.new"),    QKeySequence("Ctrl+N"),       this, &MainWindow::newWriter);
@@ -33,6 +39,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     fileMenu->addAction(T("file.saveAs"), QKeySequence("Ctrl+Shift+S"), this, &MainWindow::onSaveAs);
     fileMenu->addSeparator();
     fileMenu->addAction(T("file.exit"),   QKeySequence("Ctrl+Q"),       this, &QWidget::close);
+
+    auto* viewMenu = menuBar()->addMenu(T("menu.view"));
+    viewMenu->addAction(T("view.theme.auto"),  this, &MainWindow::onThemeAuto);
+    viewMenu->addAction(T("view.theme.light"), this, &MainWindow::onThemeLight);
+    viewMenu->addAction(T("view.theme.dark"),  this, &MainWindow::onThemeDark);
 
     auto* helpMenu = menuBar()->addMenu(T("menu.help"));
     helpMenu->addAction(T("dialog.about"), this, &MainWindow::onAbout);
@@ -64,6 +75,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(rib, &Ribbon::themeLightClicked, this, &MainWindow::onThemeLight);
     connect(rib, &Ribbon::themeDarkClicked,  this, &MainWindow::onThemeDark);
     connect(rib, &Ribbon::languageChanged,   this, &MainWindow::onLanguageChanged);
+    connect(rib, &Ribbon::fontChanged,       this, &MainWindow::onFontChanged);
 
     connect(m_start, &StartPage::newWriterRequested,  this, &MainWindow::newWriter);
     connect(m_start, &StartPage::newCalcRequested,    this, &MainWindow::newCalc);
@@ -77,6 +89,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         m_tabs->removeTab(i);
         w->deleteLater();
     });
+
+    // применяем сохранённый шрифт из настроек
+    QSettings s("FreeOffice", "FreeOffice");
+    const QString fam = s.value("ui/fontFamily", "Noto Sans").toString();
+    const int sz = s.value("ui/fontSize", 12).toInt();
+    onFontChanged(fam, sz);
 }
 
 QWidget* MainWindow::viewFor(Document* doc) {
@@ -172,7 +190,13 @@ void MainWindow::onSaveAs() {
 }
 
 void MainWindow::onAbout() {
-    QMessageBox::about(this, T("dialog.about"), T("dialog.about.text"));
+    QMessageBox box(this);
+    box.setWindowTitle(T("dialog.about"));
+    box.setWindowIcon(QIcon(":/icon.svg"));
+    box.setIconPixmap(QIcon(":/icon.svg").pixmap(64, 64));
+    box.setTextFormat(Qt::RichText);
+    box.setText(T("dialog.about.text"));
+    box.exec();
 }
 
 void MainWindow::onThemeAuto() {
@@ -193,10 +217,23 @@ void MainWindow::onThemeDark() {
     applyTheme();
 }
 
+void MainWindow::onFontChanged(const QString& family, int size) {
+    QSettings s("FreeOffice", "FreeOffice");
+    s.setValue("ui/fontFamily", family);
+    s.setValue("ui/fontSize", size);
+
+    QFont f(family, size);
+    for (int i = 0; i < m_tabs->count(); ++i) {
+        auto* w = m_tabs->widget(i);
+        if (auto* te = w->findChild<QTextEdit*>())
+            te->setFont(f);
+    }
+}
+
 void MainWindow::onLanguageChanged(const QString& code) {
     QSettings s("FreeOffice", "FreeOffice");
     s.setValue("ui/language", code);
     I18n::instance().setLanguage(code);
     QMessageBox::information(this, T("app.title"),
-        "Language changed. Please restart FreeOffice.");
+        "Language saved. Restart FreeOffice to apply.");
 }

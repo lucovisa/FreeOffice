@@ -56,7 +56,7 @@
   "status.saved": "Сохранено",
   "status.saving": "Сохранение...",
   "dialog.about": "О FreeOffice",
-  "dialog.about.text": "<b>FreeOffice 0.1.0</b><br>Свободный офисный пакет для Linux и Android<br>Лицензия: GPLv3",
+  "dialog.about.text": "<b>FreeOffice 0.1.0</b><br><br>FreeOffice — это бесплатный офисный пакет с открытым исходным кодом. Работайте с текстовыми документами, таблицами и презентациями на компьютере или смартфоне в едином удобном интерфейсе. Поддерживаются форматы .odt, .docx, .xlsx и .pptx, а также экспорт в PDF.<br><br><b>Лицензия:</b> GPLv3",
   "dialog.error": "Ошибка",
   "dialog.cannotOpen": "Не могу открыть:",
   "dialog.cannotSave": "Не удалось сохранить"
