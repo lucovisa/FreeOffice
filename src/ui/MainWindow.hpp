@@ -16,6 +16,14 @@ private slots:
     void newDocument();
     void newSpreadsheet();
     void newPresentation();
+    void newCalendar();
+    void newNote();
+    void newServer();
+    void newForms();
+    void newPlanner();
+    void newLoop();
+    void newLists();
+    void newMail();
     void onOpen();
     void onSave();
     void onSaveAs();
@@ -30,6 +38,7 @@ private:
     QWidget* viewFor(Document* doc);
     void addTab(QWidget* view, Document* doc, const QString& title);
     Document* docFor(QWidget* view);
+    void openModule(const QString& kind, const QString& title);
 
     QTabWidget* m_tabs = nullptr;
     StartPage*  m_start = nullptr;

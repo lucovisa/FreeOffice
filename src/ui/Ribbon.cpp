@@ -61,11 +61,16 @@ Ribbon::Ribbon(QWidget* parent) : QWidget(parent) {
     lay->setContentsMargins(0, 0, 0, 0);
     lay->addWidget(m_tabs);
 
-    setMinimumHeight(116);
-    setMaximumHeight(116);
+    setMinimumHeight(120);
+    setMaximumHeight(120);
 }
 
 void Ribbon::setContext(const QString& docType) {
+    if (docType.isEmpty()) {
+        hide();
+        return;
+    }
+    show();
     const QString title = (docType == "spreadsheet") ? T("ribbon.sheet")
                         : (docType == "presentation") ? T("ribbon.pres")
                         : T("ribbon.doc");
@@ -84,7 +89,6 @@ QWidget* Ribbon::makeDocumentTab() {
     lay->addWidget(makeGroup(T("menu.file"), {bNew, bOpen, bSave}));
     lay->addWidget(makeSep());
 
-    // шрифт только внутри документа
     m_fontCombo = new QFontComboBox(this);
     m_fontCombo->setMinimumWidth(150);
     m_sizeCombo = new QComboBox(this);
@@ -160,11 +164,23 @@ QWidget* Ribbon::makeLayoutTab() {
     lay->setContentsMargins(6, 4, 6, 4);
     lay->setSpacing(6);
 
+    m_pageCombo = new QComboBox(this);
+    m_pageCombo->addItem("A4", "A4");
+    m_pageCombo->addItem("A3", "A3");
+    m_pageCombo->addItem("A5", "A5");
+    m_pageCombo->addItem("Letter", "Letter");
+    m_pageCombo->addItem("Legal", "Legal");
+    m_pageCombo->setMinimumWidth(100);
+    lay->addWidget(makeGroup(T("ribbon.page"), {m_pageCombo}));
+    lay->addWidget(makeSep());
+
     auto* bSlide = bigBtn(T("insert.slide"));
     lay->addWidget(makeGroup(T("ribbon.layout"), {bSlide}));
     lay->addStretch();
 
     connect(bSlide, &QToolButton::clicked, this, &Ribbon::newSlideClicked);
+    connect(m_pageCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
+            this, [this](int){ emit pageFormatChanged(m_pageCombo->currentData().toString()); });
     return w;
 }
 

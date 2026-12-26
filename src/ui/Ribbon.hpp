@@ -8,7 +8,7 @@ class Ribbon : public QWidget {
     Q_OBJECT
 public:
     explicit Ribbon(QWidget* parent = nullptr);
-    void setContext(const QString& docType); // "document", "spreadsheet", "presentation", ""
+    void setContext(const QString& docType);
 
 signals:
     void newClicked();
@@ -26,6 +26,7 @@ signals:
     void newSlideClicked();
     void spellCheckClicked();
     void fontChanged(const QString& family, int size);
+    void pageFormatChanged(const QString& format);
 
 private:
     QWidget* makeDocumentTab();
@@ -37,5 +38,6 @@ private:
     QTabWidget* m_tabs = nullptr;
     QFontComboBox* m_fontCombo = nullptr;
     QComboBox* m_sizeCombo = nullptr;
+    QComboBox* m_pageCombo = nullptr;
     int m_docTabIndex = 0;
 };

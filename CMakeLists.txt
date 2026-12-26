@@ -7,12 +7,11 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
-find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Svg)
+find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Svg Network)
 if(NOT ANDROID)
     find_package(Qt6 QUIET COMPONENTS Pdf)
 endif()
 
-# libzip через pkg-config обходит сломанный cmake конфиг ubuntu
 find_package(PkgConfig REQUIRED)
 pkg_check_modules(LIBZIP REQUIRED IMPORTED_TARGET libzip)
 
@@ -34,37 +33,34 @@ set(SOURCES
     src/ui/MainWindow.cpp
     src/ui/StartPage.cpp
     src/ui/Ribbon.cpp
+    src/modules/ModuleDocument.cpp
+    src/modules/ModuleView.cpp
+    src/mail/MailView.cpp
 )
 
-# гуи бинарник
 qt_add_executable(freeoffice MANUAL_FINALIZATION ${SOURCES})
 target_include_directories(freeoffice PRIVATE src)
 target_link_libraries(freeoffice PRIVATE
-    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg
+    Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg Qt6::Network
     PkgConfig::LIBZIP
 )
 
-# pdf опционален и не используется в коде
 if(NOT ANDROID AND Qt6Pdf_FOUND)
     target_link_libraries(freeoffice PRIVATE Qt6::Pdf)
 endif()
 
-# иконка в ресурсы
 qt_add_resources(freeoffice "app_resources"
     PREFIX "/"
     FILES icon.svg
 )
 
-# установка для linux
 if(NOT ANDROID)
     install(TARGETS freeoffice RUNTIME DESTINATION bin)
     install(FILES linux/freeoffice.desktop DESTINATION share/applications)
     install(FILES icon.svg DESTINATION share/icons/hicolor/scalable/apps RENAME freeoffice.svg)
 endif()
 
-# настройки android
 if(ANDROID)
-    # манифест и ресурсы android лежат в android/
     set_property(TARGET freeoffice PROPERTY QT_ANDROID_PACKAGE_SOURCE_DIR
         ${CMAKE_CURRENT_SOURCE_DIR}/android)
     set_property(TARGET freeoffice PROPERTY QT_ANDROID_TARGET_SDK_VERSION 34)

@@ -88,6 +88,16 @@ jobs:
           export XDG_DATA_HOME="$HERE/data"
           export XDG_STATE_HOME="$HERE/state"
           export TMPDIR="$HERE/tmp"
+
+          # установка иконки в систему при первом запуске
+          if [ -f "$HERE/icons/freeoffice.svg" ] && [ -d "$HOME/.local/share/icons" ]; then
+            mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps"
+            cp "$HERE/icons/freeoffice.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/freeoffice.svg" 2>/dev/null || true
+          fi
+          if [ -f "$HERE/freeoffice.desktop" ] && [ -d "$HOME/.local/share/applications" ]; then
+            cp "$HERE/freeoffice.desktop" "$HOME/.local/share/applications/freeoffice.desktop" 2>/dev/null || true
+          fi
+
           LD_LIBRARY_PATH="$HERE/lib" "$HERE/freeoffice" "$@"
           rc=$?
           if [ $rc -ne 0 ]; then
@@ -194,4 +204,3 @@ jobs:
         with:
           name: FreeOffice-apk
           path: build-android/android-build/**/*.apk
-          

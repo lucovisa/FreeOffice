@@ -32,22 +32,22 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // левая навигация
+    // левая навигация без эмодзи
     auto* nav = new QListWidget(this);
     nav->setFixedWidth(220);
     nav->setFrameShape(QFrame::NoFrame);
-    nav->addItem("🏠  " + T("start.nav.home"));
-    nav->addItem("📄  " + T("start.nav.new"));
-    nav->addItem("📂  " + T("start.nav.open"));
-    nav->addItem("🕒  " + T("start.nav.recent"));
-    nav->addItem("⚙  " + T("start.nav.settings"));
-    nav->addItem("ℹ  " + T("dialog.about"));
+    nav->addItem(T("start.nav.home"));
+    nav->addItem(T("start.nav.new"));
+    nav->addItem(T("start.nav.open"));
+    nav->addItem(T("start.nav.recent"));
+    nav->addItem(T("start.nav.settings"));
+    nav->addItem(T("dialog.about"));
     root->addWidget(nav);
 
     m_contentStack = new QStackedWidget(this);
     root->addWidget(m_contentStack, 1);
 
-    // --- 0: главная ---
+    // 0 главная
     auto* homePage = new QWidget;
     auto* hLay = new QVBoxLayout(homePage);
     hLay->setContentsMargins(36, 36, 36, 36);
@@ -64,24 +64,19 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     auto* cardsRow = new QHBoxLayout;
     cardsRow->setSpacing(16);
 
-    auto createCard = [homePage](const QString& emoji, const QString& name, const QString& desc,
+    auto createCard = [homePage](const QString& name, const QString& desc,
                                  std::function<void()> onClick) {
         auto* card = new ClickableFrame(homePage);
         card->onClick = onClick;
         card->setStyleSheet(
             "QFrame { background: #2d2d30; border: 1px solid #3c3c3c; border-radius: 8px; }"
             "QFrame:hover { border-color: #0078d4; background: #333337; }");
-        card->setMinimumSize(220, 160);
+        card->setMinimumSize(220, 140);
         card->setCursor(Qt::PointingHandCursor);
 
         auto* lay = new QVBoxLayout(card);
         lay->setContentsMargins(18, 18, 18, 18);
         lay->setSpacing(8);
-
-        auto* em = new QLabel(emoji, card);
-        em->setStyleSheet("font-size: 36pt; border: none; background: transparent;");
-        em->setAttribute(Qt::WA_TransparentForMouseEvents);
-        lay->addWidget(em);
 
         auto* n = new QLabel(name, card);
         n->setStyleSheet("font-size: 14pt; font-weight: bold; border: none; background: transparent;");
@@ -97,11 +92,11 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
         return card;
     };
 
-    auto* cardDoc = createCard("📝", T("start.doc"), T("start.doc.desc"),
+    auto* cardDoc = createCard(T("start.doc"), T("start.doc.desc"),
         [this]{ emit newDocumentRequested(); });
-    auto* cardSheet = createCard("📊", T("start.sheet"), T("start.sheet.desc"),
+    auto* cardSheet = createCard(T("start.sheet"), T("start.sheet.desc"),
         [this]{ emit newSpreadsheetRequested(); });
-    auto* cardPres = createCard("📽", T("start.pres"), T("start.pres.desc"),
+    auto* cardPres = createCard(T("start.pres"), T("start.pres.desc"),
         [this]{ emit newPresentationRequested(); });
 
     cardsRow->addWidget(cardDoc);
@@ -109,9 +104,9 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     cardsRow->addWidget(cardPres);
     hLay->addLayout(cardsRow);
 
-    auto* openBtn = new QPushButton("📂  " + T("file.open"), homePage);
-    openBtn->setMinimumHeight(42);
-    openBtn->setMaximumWidth(220);
+    auto* openBtn = new QPushButton(T("file.open"), homePage);
+    openBtn->setMinimumHeight(40);
+    openBtn->setMaximumWidth(200);
     hLay->addWidget(openBtn);
 
     auto* recentTitle = new QLabel(T("start.recent"), homePage);
@@ -121,9 +116,9 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     m_recent = new QListWidget(homePage);
     hLay->addWidget(m_recent, 1);
 
-    m_contentStack->addWidget(homePage); // 0
+    m_contentStack->addWidget(homePage);
 
-    // --- 1: настройки ---
+    // 1 настройки
     auto* settingsPage = new QWidget;
     auto* sLay = new QVBoxLayout(settingsPage);
     sLay->setContentsMargins(36, 36, 36, 36);
@@ -158,9 +153,9 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     sLay->addLayout(langRow);
 
     sLay->addStretch();
-    m_contentStack->addWidget(settingsPage); // 1
+    m_contentStack->addWidget(settingsPage);
 
-    // --- 2: о программе ---
+    // 2 о программе
     auto* aboutPage = new QWidget;
     auto* aLay = new QVBoxLayout(aboutPage);
     aLay->setContentsMargins(36, 36, 36, 36);
@@ -169,9 +164,9 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     aboutLabel->setTextFormat(Qt::RichText);
     aLay->addWidget(aboutLabel);
     aLay->addStretch();
-    m_contentStack->addWidget(aboutPage); // 2
+    m_contentStack->addWidget(aboutPage);
 
-    // --- 3: последние ---
+    // 3 последние
     auto* recentPage = new QWidget;
     auto* rLay = new QVBoxLayout(recentPage);
     rLay->setContentsMargins(36, 36, 36, 36);
@@ -180,7 +175,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     rLay->addWidget(rTitle);
     m_fullRecent = new QListWidget(recentPage);
     rLay->addWidget(m_fullRecent, 1);
-    m_contentStack->addWidget(recentPage); // 3
+    m_contentStack->addWidget(recentPage);
 
     connect(nav, &QListWidget::currentRowChanged, this, [this](int row){
         switch (row) {
@@ -211,7 +206,6 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
         emit openRequested(it->text());
     });
 
-    // стиль левой панели зависит от темы
     if (effectiveDark()) {
         nav->setStyleSheet(
             "QListWidget { border: none; border-right: 1px solid #3c3c3c; background: #252526; color: #d4d4d4; }"

@@ -11,6 +11,9 @@
 #include "calc/CalcView.hpp"
 #include "impress/ImpressDocument.hpp"
 #include "impress/ImpressView.hpp"
+#include "modules/ModuleDocument.hpp"
+#include "modules/ModuleView.hpp"
+#include "mail/MailView.hpp"
 #include <QFileDialog>
 #include <QVBoxLayout>
 #include <QMenuBar>
@@ -39,6 +42,17 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     fileMenu->addSeparator();
     fileMenu->addAction(T("file.exit"),   QKeySequence("Ctrl+Q"),       this, &QWidget::close);
 
+    auto* appsMenu = menuBar()->addMenu("Apps");
+    appsMenu->addAction("Calendar",     this, &MainWindow::newCalendar);
+    appsMenu->addAction("Note",         this, &MainWindow::newNote);
+    appsMenu->addAction("Server",       this, &MainWindow::newServer);
+    appsMenu->addAction("Forms",        this, &MainWindow::newForms);
+    appsMenu->addAction("Planner",      this, &MainWindow::newPlanner);
+    appsMenu->addAction("Loop",         this, &MainWindow::newLoop);
+    appsMenu->addAction("Lists",        this, &MainWindow::newLists);
+    appsMenu->addSeparator();
+    appsMenu->addAction("Mail",         this, &MainWindow::newMail);
+
     auto* helpMenu = menuBar()->addMenu(T("menu.help"));
     helpMenu->addAction(T("dialog.about"), this, &MainWindow::onAbout);
 
@@ -49,6 +63,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
 
     m_ribbon = new Ribbon(central);
     lay->addWidget(m_ribbon);
+    m_ribbon->hide();
 
     m_start = new StartPage(central);
     m_tabs  = new QTabWidget(central);
@@ -90,6 +105,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         m_viewToDoc.remove(w);
         m_tabs->removeTab(i);
         w->deleteLater();
+        if (m_tabs->currentWidget() == m_start)
+            m_ribbon->setContext("");
     });
 }
 
@@ -97,6 +114,7 @@ QWidget* MainWindow::viewFor(Document* doc) {
     if (auto* w = qobject_cast<WriterDocument*>(doc))  return new WriterView(w);
     if (auto* c = qobject_cast<CalcDocument*>(doc))    return new CalcView(c);
     if (auto* i = qobject_cast<ImpressDocument*>(doc)) return new ImpressView(i);
+    if (auto* m = qobject_cast<ModuleDocument*>(doc))  return new ModuleView(m);
     return nullptr;
 }
 
@@ -134,15 +152,32 @@ void MainWindow::newDocument() {
     auto* d = new WriterDocument;
     addTab(new WriterView(d), d, T("start.doc"));
 }
-
 void MainWindow::newSpreadsheet() {
     auto* d = new CalcDocument;
     addTab(new CalcView(d), d, T("start.sheet"));
 }
-
 void MainWindow::newPresentation() {
     auto* d = new ImpressDocument;
     addTab(new ImpressView(d), d, T("start.pres"));
+}
+
+void MainWindow::openModule(const QString& kind, const QString& title) {
+    auto* d = new ModuleDocument(kind);
+    addTab(new ModuleView(d), d, title);
+}
+
+void MainWindow::newCalendar()    { openModule("calendar",    "Calendar"); }
+void MainWindow::newNote()        { openModule("note",        "Note"); }
+void MainWindow::newServer()      { openModule("server",      "Server"); }
+void MainWindow::newForms()       { openModule("forms",       "Forms"); }
+void MainWindow::newPlanner()     { openModule("planner",     "Planner"); }
+void MainWindow::newLoop()        { openModule("loop",        "Loop"); }
+void MainWindow::newLists()       { openModule("lists",       "Lists"); }
+
+void MainWindow::newMail() {
+    auto* view = new MailView(this);
+    m_tabs->addTab(view, "Mail");
+    m_tabs->setCurrentWidget(view);
 }
 
 void MainWindow::onOpen() {
@@ -173,6 +208,7 @@ void MainWindow::onSaveAs() {
     if (doc->type() == "writer")  { filter = "ODF Text (*.odt)";  suffix = "odt"; }
     if (doc->type() == "calc")    { filter = "ODF Sheet (*.ods)"; suffix = "ods"; }
     if (doc->type() == "impress") { filter = "ODF Pres (*.odp)";  suffix = "odp"; }
+    else                          { filter = "JSON (*.json)";     suffix = "json"; }
 
     auto path = QFileDialog::getSaveFileName(this, T("file.saveAs"), {}, filter);
     if (path.isEmpty()) return;
