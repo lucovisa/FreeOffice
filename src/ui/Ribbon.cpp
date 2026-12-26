@@ -9,7 +9,6 @@
 #include <QLabel>
 #include <QComboBox>
 #include <QFontComboBox>
-#include <QStyle>
 
 namespace {
 
@@ -40,7 +39,7 @@ QToolButton* bigBtn(const QString& text, const QString& glyph = {}) {
     auto* b = new QToolButton;
     b->setText((glyph.isEmpty() ? "" : glyph + "\n") + text);
     b->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    b->setMinimumSize(60, 54);
+    b->setMinimumSize(64, 54);
     return b;
 }
 
@@ -52,7 +51,7 @@ Ribbon::Ribbon(QWidget* parent) : QWidget(parent) {
     m_tabs->setTabPosition(QTabWidget::North);
     m_tabs->setDocumentMode(true);
 
-    m_tabs->addTab(makeHomeTab(),   T("ribbon.home"));
+    m_docTabIndex = m_tabs->addTab(makeDocumentTab(), T("ribbon.doc"));
     m_tabs->addTab(makeInsertTab(), T("ribbon.insert"));
     m_tabs->addTab(makeLayoutTab(), T("ribbon.layout"));
     m_tabs->addTab(makeReviewTab(), T("ribbon.review"));
@@ -66,7 +65,14 @@ Ribbon::Ribbon(QWidget* parent) : QWidget(parent) {
     setMaximumHeight(116);
 }
 
-QWidget* Ribbon::makeHomeTab() {
+void Ribbon::setContext(const QString& docType) {
+    const QString title = (docType == "spreadsheet") ? T("ribbon.sheet")
+                        : (docType == "presentation") ? T("ribbon.pres")
+                        : T("ribbon.doc");
+    m_tabs->setTabText(m_docTabIndex, title);
+}
+
+QWidget* Ribbon::makeDocumentTab() {
     auto* w = new QWidget;
     auto* lay = new QHBoxLayout(w);
     lay->setContentsMargins(6, 4, 6, 4);
@@ -78,21 +84,22 @@ QWidget* Ribbon::makeHomeTab() {
     lay->addWidget(makeGroup(T("menu.file"), {bNew, bOpen, bSave}));
     lay->addWidget(makeSep());
 
-    auto* fontCombo = new QFontComboBox(this);
-    fontCombo->setMinimumWidth(150);
-    auto* sizeCombo = new QComboBox(this);
+    // шрифт только внутри документа
+    m_fontCombo = new QFontComboBox(this);
+    m_fontCombo->setMinimumWidth(150);
+    m_sizeCombo = new QComboBox(this);
     for (int s : {8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 48, 72})
-        sizeCombo->addItem(QString::number(s), s);
-    sizeCombo->setCurrentText("12");
-    sizeCombo->setMinimumWidth(55);
+        m_sizeCombo->addItem(QString::number(s), s);
+    m_sizeCombo->setCurrentText("12");
+    m_sizeCombo->setMinimumWidth(55);
 
     auto* fontBox = new QWidget;
     auto* fl = new QHBoxLayout(fontBox);
     fl->setContentsMargins(0,0,0,0);
     fl->setSpacing(4);
-    fl->addWidget(fontCombo);
-    fl->addWidget(sizeCombo);
-    lay->addWidget(makeGroup("Шрифт", {fontBox}));
+    fl->addWidget(m_fontCombo);
+    fl->addWidget(m_sizeCombo);
+    lay->addWidget(makeGroup(T("ribbon.font"), {fontBox}));
     lay->addWidget(makeSep());
 
     auto* bBold = bigBtn(T("home.bold"));
@@ -117,11 +124,14 @@ QWidget* Ribbon::makeHomeTab() {
     connect(bCenter, &QToolButton::clicked, this, &Ribbon::alignCenterClicked);
     connect(bRight, &QToolButton::clicked, this, &Ribbon::alignRightClicked);
 
-    auto emitFont = [this, fontCombo, sizeCombo]() {
-        emit fontChanged(fontCombo->currentFont().family(), sizeCombo->currentData().toInt());
+    auto emitFont = [this]() {
+        emit fontChanged(m_fontCombo->currentFont().family(),
+                         m_sizeCombo->currentData().toInt());
     };
-    connect(fontCombo, &QFontComboBox::currentFontChanged, this, [emitFont](const QFont&){ emitFont(); });
-    connect(sizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [emitFont](int){ emitFont(); });
+    connect(m_fontCombo, &QFontComboBox::currentFontChanged, this,
+            [emitFont](const QFont&){ emitFont(); });
+    connect(m_sizeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this,
+            [emitFont](int){ emitFont(); });
 
     return w;
 }
@@ -177,27 +187,6 @@ QWidget* Ribbon::makeViewTab() {
     auto* lay = new QHBoxLayout(w);
     lay->setContentsMargins(6, 4, 6, 4);
     lay->setSpacing(6);
-
-    auto* bAuto  = bigBtn(T("view.theme.auto"));
-    auto* bLight = bigBtn(T("view.theme.light"));
-    auto* bDark  = bigBtn(T("view.theme.dark"));
-    lay->addWidget(makeGroup(T("view.theme"), {bAuto, bLight, bDark}));
-    lay->addWidget(makeSep());
-
-    auto* langCombo = new QComboBox(this);
-    for (const QString& code : I18n::instance().languages())
-        langCombo->addItem(I18n::instance().langName(code), code);
-    int idx = langCombo->findData(I18n::instance().current());
-    if (idx >= 0) langCombo->setCurrentIndex(idx);
-    langCombo->setMinimumWidth(140);
-    lay->addWidget(makeGroup(T("view.language"), {langCombo}));
     lay->addStretch();
-
-    connect(bAuto,  &QToolButton::clicked, this, &Ribbon::themeAutoClicked);
-    connect(bLight, &QToolButton::clicked, this, &Ribbon::themeLightClicked);
-    connect(bDark,  &QToolButton::clicked, this, &Ribbon::themeDarkClicked);
-    connect(langCombo, QOverload<int>::of(&QComboBox::currentIndexChanged),
-            this, [this, langCombo](int){ emit languageChanged(langCombo->currentData().toString()); });
-
     return w;
 }

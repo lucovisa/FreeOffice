@@ -4,6 +4,7 @@
 #include <QHash>
 class Document;
 class StartPage;
+class Ribbon;
 
 class MainWindow : public QMainWindow {
     Q_OBJECT
@@ -12,9 +13,9 @@ public:
     void openFile(const QString& path);
 
 private slots:
-    void newWriter();
-    void newCalc();
-    void newImpress();
+    void newDocument();
+    void newSpreadsheet();
+    void newPresentation();
     void onOpen();
     void onSave();
     void onSaveAs();
@@ -30,7 +31,8 @@ private:
     void addTab(QWidget* view, Document* doc, const QString& title);
     Document* docFor(QWidget* view);
 
-    QTabWidget* m_tabs;
-    StartPage*  m_start;
+    QTabWidget* m_tabs = nullptr;
+    StartPage*  m_start = nullptr;
+    Ribbon*     m_ribbon = nullptr;
     QHash<QWidget*, Document*> m_viewToDoc;
 };

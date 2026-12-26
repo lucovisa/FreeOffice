@@ -32,17 +32,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     applyTheme();
 
     auto* fileMenu = menuBar()->addMenu(T("menu.file"));
-    fileMenu->addAction(T("file.new"),    QKeySequence("Ctrl+N"),       this, &MainWindow::newWriter);
+    fileMenu->addAction(T("file.new"),    QKeySequence("Ctrl+N"),       this, &MainWindow::newDocument);
     fileMenu->addAction(T("file.open"),   QKeySequence("Ctrl+O"),       this, &MainWindow::onOpen);
     fileMenu->addAction(T("file.save"),   QKeySequence("Ctrl+S"),       this, &MainWindow::onSave);
     fileMenu->addAction(T("file.saveAs"), QKeySequence("Ctrl+Shift+S"), this, &MainWindow::onSaveAs);
     fileMenu->addSeparator();
     fileMenu->addAction(T("file.exit"),   QKeySequence("Ctrl+Q"),       this, &QWidget::close);
-
-    auto* viewMenu = menuBar()->addMenu(T("menu.view"));
-    viewMenu->addAction(T("view.theme.auto"),  this, &MainWindow::onThemeAuto);
-    viewMenu->addAction(T("view.theme.light"), this, &MainWindow::onThemeLight);
-    viewMenu->addAction(T("view.theme.dark"),  this, &MainWindow::onThemeDark);
 
     auto* helpMenu = menuBar()->addMenu(T("menu.help"));
     helpMenu->addAction(T("dialog.about"), this, &MainWindow::onAbout);
@@ -52,14 +47,14 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
 
-    auto* rib = new Ribbon(central);
-    lay->addWidget(rib);
+    m_ribbon = new Ribbon(central);
+    lay->addWidget(m_ribbon);
 
     m_start = new StartPage(central);
     m_tabs  = new QTabWidget(central);
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
-    m_tabs->addTab(m_start, T("ribbon.home"));
+    m_tabs->addTab(m_start, T("start.title"));
     m_tabs->tabBar()->setTabButton(0, QTabBar::RightSide, nullptr);
     m_tabs->tabBar()->setTabButton(0, QTabBar::LeftSide, nullptr);
     lay->addWidget(m_tabs, 1);
@@ -67,19 +62,27 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setCentralWidget(central);
     statusBar()->showMessage(T("status.ready"));
 
-    connect(rib, &Ribbon::newClicked,  this, &MainWindow::newWriter);
-    connect(rib, &Ribbon::openClicked, this, &MainWindow::onOpen);
-    connect(rib, &Ribbon::saveClicked, this, &MainWindow::onSave);
-    connect(rib, &Ribbon::themeAutoClicked,  this, &MainWindow::onThemeAuto);
-    connect(rib, &Ribbon::themeLightClicked, this, &MainWindow::onThemeLight);
-    connect(rib, &Ribbon::themeDarkClicked,  this, &MainWindow::onThemeDark);
-    connect(rib, &Ribbon::languageChanged,   this, &MainWindow::onLanguageChanged);
-    connect(rib, &Ribbon::fontChanged,       this, &MainWindow::onFontChanged);
+    connect(m_ribbon, &Ribbon::newClicked,  this, &MainWindow::newDocument);
+    connect(m_ribbon, &Ribbon::openClicked, this, &MainWindow::onOpen);
+    connect(m_ribbon, &Ribbon::saveClicked, this, &MainWindow::onSave);
+    connect(m_ribbon, &Ribbon::fontChanged, this, &MainWindow::onFontChanged);
 
-    connect(m_start, &StartPage::newWriterRequested,  this, &MainWindow::newWriter);
-    connect(m_start, &StartPage::newCalcRequested,    this, &MainWindow::newCalc);
-    connect(m_start, &StartPage::newImpressRequested, this, &MainWindow::newImpress);
-    connect(m_start, &StartPage::openRequested,       this, &MainWindow::openFile);
+    connect(m_start, &StartPage::newDocumentRequested,    this, &MainWindow::newDocument);
+    connect(m_start, &StartPage::newSpreadsheetRequested, this, &MainWindow::newSpreadsheet);
+    connect(m_start, &StartPage::newPresentationRequested,this, &MainWindow::newPresentation);
+    connect(m_start, &StartPage::openRequested,           this, &MainWindow::openFile);
+    connect(m_start, &StartPage::themeAutoRequested,      this, &MainWindow::onThemeAuto);
+    connect(m_start, &StartPage::themeLightRequested,     this, &MainWindow::onThemeLight);
+    connect(m_start, &StartPage::themeDarkRequested,      this, &MainWindow::onThemeDark);
+    connect(m_start, &StartPage::languageChanged,         this, &MainWindow::onLanguageChanged);
+    connect(m_start, &StartPage::aboutRequested,          this, &MainWindow::onAbout);
+
+    connect(m_tabs, &QTabWidget::currentChanged, this, [this](int){
+        auto* w = m_tabs->currentWidget();
+        if (w == m_start) { m_ribbon->setContext(""); return; }
+        auto* doc = docFor(w);
+        if (doc) m_ribbon->setContext(doc->type());
+    });
 
     connect(m_tabs, &QTabWidget::tabCloseRequested, this, [this](int i){
         auto* w = m_tabs->widget(i);
@@ -88,11 +91,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         m_tabs->removeTab(i);
         w->deleteLater();
     });
-
-    QSettings s("FreeOffice", "FreeOffice");
-    const QString fam = s.value("ui/fontFamily", "Noto Sans").toString();
-    const int sz = s.value("ui/fontSize", 12).toInt();
-    onFontChanged(fam, sz);
 }
 
 QWidget* MainWindow::viewFor(Document* doc) {
@@ -113,6 +111,7 @@ void MainWindow::addTab(QWidget* view, Document* doc, const QString& title) {
         if (mod && !t.endsWith('*')) m_tabs->setTabText(idx, t + "*");
         if (!mod && t.endsWith('*')) m_tabs->setTabText(idx, t.chopped(1));
     });
+    m_ribbon->setContext(doc->type());
 }
 
 Document* MainWindow::docFor(QWidget* view) {
@@ -131,19 +130,19 @@ void MainWindow::openFile(const QString& path) {
     statusBar()->showMessage(T("status.saved") + ": " + path, 3000);
 }
 
-void MainWindow::newWriter() {
+void MainWindow::newDocument() {
     auto* d = new WriterDocument;
-    addTab(new WriterView(d), d, "Untitled");
+    addTab(new WriterView(d), d, T("start.doc"));
 }
 
-void MainWindow::newCalc() {
+void MainWindow::newSpreadsheet() {
     auto* d = new CalcDocument;
-    addTab(new CalcView(d), d, "Untitled");
+    addTab(new CalcView(d), d, T("start.sheet"));
 }
 
-void MainWindow::newImpress() {
+void MainWindow::newPresentation() {
     auto* d = new ImpressDocument;
-    addTab(new ImpressView(d), d, "Untitled");
+    addTab(new ImpressView(d), d, T("start.pres"));
 }
 
 void MainWindow::onOpen() {
@@ -197,23 +196,9 @@ void MainWindow::onAbout() {
     box.exec();
 }
 
-void MainWindow::onThemeAuto() {
-    QSettings s("FreeOffice", "FreeOffice");
-    s.setValue("ui/theme", "auto");
-    applyTheme();
-}
-
-void MainWindow::onThemeLight() {
-    QSettings s("FreeOffice", "FreeOffice");
-    s.setValue("ui/theme", "light");
-    applyTheme();
-}
-
-void MainWindow::onThemeDark() {
-    QSettings s("FreeOffice", "FreeOffice");
-    s.setValue("ui/theme", "dark");
-    applyTheme();
-}
+void MainWindow::onThemeAuto()  { QSettings s("FreeOffice","FreeOffice"); s.setValue("ui/theme","auto");  applyTheme(); }
+void MainWindow::onThemeLight() { QSettings s("FreeOffice","FreeOffice"); s.setValue("ui/theme","light"); applyTheme(); }
+void MainWindow::onThemeDark()  { QSettings s("FreeOffice","FreeOffice"); s.setValue("ui/theme","dark");  applyTheme(); }
 
 void MainWindow::onFontChanged(const QString& family, int size) {
     QSettings s("FreeOffice", "FreeOffice");
