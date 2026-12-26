@@ -9,7 +9,6 @@
 
 ImpressView::ImpressView(ImpressDocument* doc, QWidget* parent)
     : QWidget(parent), m_doc(doc) {
-    // левая панель со списком слайдов
     auto* left = new QVBoxLayout;
     auto* header = new QLabel("Слайды", this);
     left->addWidget(header);
@@ -24,7 +23,6 @@ ImpressView::ImpressView(ImpressDocument* doc, QWidget* parent)
     btnRow->addWidget(btnDel);
     left->addLayout(btnRow);
 
-    // правая панель с редактором текста слайда
     m_edit = new QTextEdit(this);
     m_edit->setPlaceholderText("Текст слайда...");
 
@@ -33,7 +31,6 @@ ImpressView::ImpressView(ImpressDocument* doc, QWidget* parent)
     lay->addLayout(left, 1);
     lay->addWidget(m_edit, 3);
 
-    // заполняем список
     m_loading = true;
     for (int i = 0; i < doc->slides.size(); ++i)
         m_list->addItem(QString("Слайд %1").arg(i + 1));
@@ -85,7 +82,6 @@ void ImpressView::removeSlide() {
     m_doc->setModified(true);
     m_loading = true;
     delete m_list->takeItem(row);
-    // перенумеровать
     for (int i = 0; i < m_list->count(); ++i)
         m_list->item(i)->setText(QString("Слайд %1").arg(i + 1));
     m_loading = false;

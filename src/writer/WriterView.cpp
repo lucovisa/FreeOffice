@@ -4,7 +4,6 @@
 #include <QVBoxLayout>
 #include <QFont>
 
-// подсветка cpp-подобного кода
 CodeHighlighter::CodeHighlighter(QTextDocument* doc)
     : QSyntaxHighlighter(doc) {
     QTextCharFormat kw;
@@ -42,13 +41,11 @@ void CodeHighlighter::highlightBlock(const QString& text) {
             setFormat(m.capturedStart(), m.capturedLength(), r.fmt);
         }
     }
-    // однострочный комментарий //
     auto it = QRegularExpression("//[^\n]*").globalMatch(text);
     while (it.hasNext()) {
         auto m = it.next();
         setFormat(m.capturedStart(), m.capturedLength(), m_commentFmt);
     }
-    // многострочный комментарий /* */
     setCurrentBlockState(0);
     int start = 0;
     if (previousBlockState() != 1)

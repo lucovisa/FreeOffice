@@ -29,7 +29,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setWindowIcon(QIcon(":/icon.svg"));
     resize(1280, 800);
 
-    // применяем тему сразу при старте
     applyTheme();
 
     auto* fileMenu = menuBar()->addMenu(T("menu.file"));
@@ -90,7 +89,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         w->deleteLater();
     });
 
-    // применяем сохранённый шрифт из настроек
     QSettings s("FreeOffice", "FreeOffice");
     const QString fam = s.value("ui/fontFamily", "Noto Sans").toString();
     const int sz = s.value("ui/fontSize", 12).toInt();

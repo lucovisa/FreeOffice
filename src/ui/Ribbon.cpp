@@ -16,7 +16,7 @@ namespace {
 QWidget* makeGroup(const QString& title, const QList<QWidget*>& items) {
     auto* g = new QWidget;
     auto* lay = new QVBoxLayout(g);
-    lay->setContentsMargins(4, 2, 4, 2);
+    lay->setContentsMargins(6, 2, 6, 2);
     lay->setSpacing(2);
     auto* row = new QHBoxLayout;
     row->setSpacing(4);
@@ -38,9 +38,9 @@ QFrame* makeSep() {
 
 QToolButton* bigBtn(const QString& text, const QString& glyph = {}) {
     auto* b = new QToolButton;
-    b->setText((glyph.isEmpty() ? "" : glyph + " ") + text);
+    b->setText((glyph.isEmpty() ? "" : glyph + "\n") + text);
     b->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    b->setMinimumSize(68, 56);
+    b->setMinimumSize(60, 54);
     return b;
 }
 
@@ -78,7 +78,6 @@ QWidget* Ribbon::makeHomeTab() {
     lay->addWidget(makeGroup(T("menu.file"), {bNew, bOpen, bSave}));
     lay->addWidget(makeSep());
 
-    // выбор шрифта и размера прямо на главной
     auto* fontCombo = new QFontComboBox(this);
     fontCombo->setMinimumWidth(150);
     auto* sizeCombo = new QComboBox(this);
