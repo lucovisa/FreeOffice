@@ -24,6 +24,7 @@ private slots:
     void newLoop();
     void newLists();
     void newMail();
+    void newPasswordManager();
     void onOpen();
     void onSave();
     void onSaveAs();

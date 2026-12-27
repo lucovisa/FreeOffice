@@ -18,7 +18,7 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y \
             cmake ninja-build g++ pkg-config \
-            qt6-base-dev qt6-svg-dev libzip-dev \
+            qt6-base-dev qt6-svg-dev libzip-dev libssl-dev \
             zip
 
       - name: configure
@@ -189,7 +189,7 @@ jobs:
           cache: true
 
       - name: install deps
-        run: sudo apt-get install -y ninja-build libzip-dev
+        run: sudo apt-get install -y ninja-build libzip-dev libssl-dev
 
       - name: configure
         run: |

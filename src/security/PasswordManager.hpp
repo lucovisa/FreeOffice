@@ -10,11 +10,9 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QFile>
-#include <QCryptographicHash>
-#include <QMessageAuthenticationCode>
 #include <QTimer>
-#include <QDateTime>
-#include <QRandomGenerator>
+#include <QClipboard>
+#include <QGuiApplication>
 
 class PasswordManager : public QWidget {
     Q_OBJECT
@@ -33,9 +31,10 @@ private slots:
 private:
     void loadVault();
     void saveVault();
+    void setLocked(bool locked);
     QByteArray deriveKey(const QString& password, const QByteArray& salt) const;
-    QByteArray encrypt(const QByteArray& plain, const QByteArray& key) const;
-    QByteArray decrypt(const QByteArray& cipher, const QByteArray& key) const;
+    QByteArray encryptAesGcm(const QByteArray& plain, const QByteArray& key, QByteArray& iv) const;
+    QByteArray decryptAesGcm(const QByteArray& cipher, const QByteArray& key, const QByteArray& iv) const;
 
     QByteArray m_key;
     bool m_unlocked = false;

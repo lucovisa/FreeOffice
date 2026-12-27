@@ -8,6 +8,7 @@ set(CMAKE_AUTORCC ON)
 set(CMAKE_AUTOUIC ON)
 
 find_package(Qt6 REQUIRED COMPONENTS Widgets Core Gui Svg Network)
+find_package(OpenSSL REQUIRED)
 if(NOT ANDROID)
     find_package(Qt6 QUIET COMPONENTS Pdf)
 endif()
@@ -40,15 +41,16 @@ set(SOURCES
     src/modules/FormsView.cpp
     src/modules/PlannerView.cpp
     src/modules/LoopView.cpp
-    src/security/PasswordManager.cpp
     src/modules/ListsView.cpp
     src/mail/MailView.cpp
+    src/security/PasswordManager.cpp
 )
 
 qt_add_executable(freeoffice MANUAL_FINALIZATION ${SOURCES})
 target_include_directories(freeoffice PRIVATE src)
 target_link_libraries(freeoffice PRIVATE
     Qt6::Widgets Qt6::Gui Qt6::Core Qt6::Svg Qt6::Network
+    OpenSSL::Crypto
     PkgConfig::LIBZIP
 )
 

@@ -20,6 +20,7 @@
 #include "modules/LoopView.hpp"
 #include "modules/ListsView.hpp"
 #include "mail/MailView.hpp"
+#include "security/PasswordManager.hpp"
 #include <QFileDialog>
 #include <QVBoxLayout>
 #include <QMenuBar>
@@ -59,6 +60,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     appsMenu->addAction("Lists",        this, &MainWindow::newLists);
     appsMenu->addSeparator();
     appsMenu->addAction("Mail",         this, &MainWindow::newMail);
+    appsMenu->addAction("Password Manager", this, &MainWindow::newPasswordManager);
 
     auto* helpMenu = menuBar()->addMenu(T("menu.help"));
     helpMenu->addAction(T("dialog.about"), this, &MainWindow::onAbout);
@@ -240,6 +242,26 @@ void MainWindow::newMail() {
     exitBtn->show();
     exitBtn->raise();
     m_tabs->addTab(view, "Mail");
+    m_tabs->setCurrentWidget(view);
+}
+
+void MainWindow::newPasswordManager() {
+    auto* view = new PasswordManager(this);
+    auto* exitBtn = new QPushButton(QString::fromUtf8("Выход"), view);
+    exitBtn->setStyleSheet(
+        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; "
+        "border-radius: 3px; border: none; font-weight: 600; }"
+        "QPushButton:hover { background: #e74c3c; }");
+    connect(exitBtn, &QPushButton::clicked, this, [this, view](){
+        int idx = m_tabs->indexOf(view);
+        if (idx >= 0) m_tabs->removeTab(idx);
+        view->deleteLater();
+    });
+    exitBtn->setParent(view);
+    exitBtn->move(10, 10);
+    exitBtn->show();
+    exitBtn->raise();
+    m_tabs->addTab(view, "Password Manager");
     m_tabs->setCurrentWidget(view);
 }
 

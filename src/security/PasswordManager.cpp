@@ -1,5 +1,11 @@
 #include "PasswordManager.hpp"
 #include "core/PortableEnv.hpp"
+#include <QRandomGenerator>
+#include <QCryptographicHash>
+#include <QMessageAuthenticationCode>
+#include <QDir>
+#include <openssl/evp.h>
+#include <openssl/rand.h>
 
 PasswordManager::PasswordManager(QWidget* parent) : QWidget(parent) {
     m_vaultPath = PortableEnv::instance().get("VAULT_PATH");
@@ -11,6 +17,10 @@ PasswordManager::PasswordManager(QWidget* parent) : QWidget(parent) {
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(16, 16, 16, 16);
     lay->setSpacing(8);
+
+    auto* lbl = new QLabel("Password Manager (AES-256-GCM)", this);
+    lbl->setStyleSheet("font-size: 16pt; font-weight: bold;");
+    lay->addWidget(lbl);
 
     m_master = new QLineEdit(this);
     m_master->setEchoMode(QLineEdit::Password);
@@ -86,16 +96,61 @@ QByteArray PasswordManager::deriveKey(const QString& password, const QByteArray&
     return key;
 }
 
-QByteArray PasswordManager::encrypt(const QByteArray& plain, const QByteArray& key) const {
-    // простая XOR-шифровка с хэшированием ключа (для демо); для реального AES-256-GCM нужен OpenSSL
-    QByteArray out = plain;
-    for (int i = 0; i < out.size(); ++i)
-        out[i] = out[i] ^ key[i % key.size()];
+QByteArray PasswordManager::encryptAesGcm(const QByteArray& plain, const QByteArray& key, QByteArray& iv) const {
+    iv.resize(12);
+    RAND_bytes(reinterpret_cast<unsigned char*>(iv.data()), 12);
+
+    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) return {};
+    EVP_EncryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr);
+    EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, nullptr);
+    EVP_EncryptInit_ex(ctx, nullptr, nullptr,
+                       reinterpret_cast<const unsigned char*>(key.constData()),
+                       reinterpret_cast<const unsigned char*>(iv.constData()));
+
+    QByteArray out;
+    out.resize(plain.size() + 16);
+    int len = 0, total = 0;
+    EVP_EncryptUpdate(ctx, reinterpret_cast<unsigned char*>(out.data()), &len,
+                      reinterpret_cast<const unsigned char*>(plain.constData()), plain.size());
+    total += len;
+    EVP_EncryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(out.data()) + total, &len);
+    total += len;
+
+    unsigned char tag[16];
+    EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_GET_TAG, 16, tag);
+    EVP_CIPHER_CTX_free(ctx);
+
+    out.resize(total);
+    out.append(reinterpret_cast<const char*>(tag), 16);
     return out;
 }
 
-QByteArray PasswordManager::decrypt(const QByteArray& cipher, const QByteArray& key) const {
-    return encrypt(cipher, key);
+QByteArray PasswordManager::decryptAesGcm(const QByteArray& cipher, const QByteArray& key, const QByteArray& iv) const {
+    if (cipher.size() < 16) return {};
+    QByteArray data = cipher.left(cipher.size() - 16);
+    QByteArray tag  = cipher.right(16);
+
+    EVP_CIPHER_CTX* ctx = EVP_CIPHER_CTX_new();
+    if (!ctx) return {};
+    EVP_DecryptInit_ex(ctx, EVP_aes_256_gcm(), nullptr, nullptr, nullptr);
+    EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_IVLEN, 12, nullptr);
+    EVP_DecryptInit_ex(ctx, nullptr, nullptr,
+                       reinterpret_cast<const unsigned char*>(key.constData()),
+                       reinterpret_cast<const unsigned char*>(iv.constData()));
+
+    QByteArray out;
+    out.resize(data.size());
+    int len = 0, total = 0;
+    EVP_DecryptUpdate(ctx, reinterpret_cast<unsigned char*>(out.data()), &len,
+                      reinterpret_cast<const unsigned char*>(data.constData()), data.size());
+    total += len;
+    EVP_CIPHER_CTX_ctrl(ctx, EVP_CTRL_GCM_SET_TAG, 16, tag.data());
+    const int ok = EVP_DecryptFinal_ex(ctx, reinterpret_cast<unsigned char*>(out.data()) + total, &len);
+    EVP_CIPHER_CTX_free(ctx);
+    if (ok <= 0) return {};
+    out.resize(total + len);
+    return out;
 }
 
 void PasswordManager::loadVault() {
@@ -103,10 +158,14 @@ void PasswordManager::loadVault() {
     if (!f.exists()) return;
     if (!f.open(QIODevice::ReadOnly)) return;
     QByteArray salt = f.read(16);
+    QByteArray iv = f.read(12);
     QByteArray cipher = f.readAll();
     QByteArray key = deriveKey(m_master->text(), salt);
-    QByteArray plain = decrypt(cipher, key);
-    if (plain.isEmpty()) return;
+    QByteArray plain = decryptAesGcm(cipher, key, iv);
+    if (plain.isEmpty()) {
+        QMessageBox::warning(this, "Vault", "Неверный мастер-пароль или файл поврежден");
+        return;
+    }
     m_entries = QJsonDocument::fromJson(plain).array();
     m_list->clear();
     for (const auto& v : m_entries)
@@ -115,15 +174,16 @@ void PasswordManager::loadVault() {
 }
 
 void PasswordManager::saveVault() {
-    QByteArray salt = QByteArray(16, 0);
-    for (int i = 0; i < 16; ++i)
-        salt[i] = char(QRandomGenerator::global()->bounded(256));
+    QByteArray salt(16, 0);
+    RAND_bytes(reinterpret_cast<unsigned char*>(salt.data()), 16);
     QByteArray key = deriveKey(m_master->text(), salt);
     QByteArray plain = QJsonDocument(m_entries).toJson();
-    QByteArray cipher = encrypt(plain, key);
+    QByteArray iv;
+    QByteArray cipher = encryptAesGcm(plain, key, iv);
     QFile f(m_vaultPath);
     if (!f.open(QIODevice::WriteOnly | QIODevice::Truncate)) return;
     f.write(salt);
+    f.write(iv);
     f.write(cipher);
 }
 
