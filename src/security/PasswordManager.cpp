@@ -1,5 +1,6 @@
 #include "PasswordManager.hpp"
 #include "core/PortableEnv.hpp"
+#include <QLabel>
 #include <QRandomGenerator>
 #include <QCryptographicHash>
 #include <QMessageAuthenticationCode>
@@ -86,7 +87,6 @@ void PasswordManager::setLocked(bool locked) {
 }
 
 QByteArray PasswordManager::deriveKey(const QString& password, const QByteArray& salt) const {
-    // PBKDF2-HMAC-SHA256 200000 итераций
     QByteArray key = password.toUtf8();
     for (int i = 0; i < 200000; ++i) {
         QMessageAuthenticationCode mac(QCryptographicHash::Sha256, salt);
