@@ -6,6 +6,7 @@
 #include <QLineEdit>
 #include <QPushButton>
 #include <QListWidget>
+#include <QTextEdit>
 #include <QJsonArray>
 
 FormsView::FormsView(ModuleDocument* doc, QWidget* parent)
@@ -14,7 +15,6 @@ FormsView::FormsView(ModuleDocument* doc, QWidget* parent)
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
 
-    // палитра компонентов слева
     auto* palette = new QListWidget(this);
     palette->setFixedWidth(200);
     palette->addItem("Text field");
@@ -24,7 +24,6 @@ FormsView::FormsView(ModuleDocument* doc, QWidget* parent)
     palette->addItem("Rating");
     lay->addWidget(palette);
 
-    // конструктор по центру
     auto* center = new QVBoxLayout;
     auto* title = new QLabel("Form", this);
     title->setStyleSheet("font-size: 16pt; font-weight: bold; padding: 8px;");
@@ -38,7 +37,6 @@ FormsView::FormsView(ModuleDocument* doc, QWidget* parent)
     center->addStretch();
     lay->addLayout(center, 1);
 
-    // предпросмотр справа
     auto* preview = new QTextEdit(this);
     preview->setReadOnly(true);
     preview->setFixedWidth(260);
