@@ -24,10 +24,26 @@ public:
             const QString code = obj.value("code").toString(fi.baseName());
             m_langs[code] = obj;
         }
+
+        // сохранённый язык
         QSettings s("FreeOffice", "FreeOffice");
         QString saved = s.value("ui/language", "auto").toString();
-        if (saved == "auto") saved = systemLang();
-        setLanguage(saved);
+
+        if (saved == "auto") {
+            // системный язык
+            const QString sys = QLocale::system().name().split('_').value(0).toLower();
+            if (m_langs.contains(sys)) {
+                m_current = sys;
+            } else if (m_langs.contains("en")) {
+                m_current = "en";
+            } else if (!m_langs.isEmpty()) {
+                m_current = m_langs.firstKey();
+            }
+        } else {
+            if (m_langs.contains(saved)) m_current = saved;
+            else if (m_langs.contains("en")) m_current = "en";
+            else if (!m_langs.isEmpty()) m_current = m_langs.firstKey();
+        }
     }
 
     void setLanguage(const QString& code) {
@@ -54,9 +70,6 @@ public:
 
 private:
     I18n() = default;
-    static QString systemLang() {
-        return QLocale::system().name().split('_').value(0);
-    }
 
     QString m_langDir;
     QString m_current = "en";

@@ -29,9 +29,7 @@ private slots:
     void onSave();
     void onSaveAs();
     void onAbout();
-    void onThemeAuto();
-    void onThemeLight();
-    void onThemeDark();
+    void onThemeChanged(const QString& name);
     void onFontChanged(const QString& family, int size);
     void onLanguageChanged(const QString& code);
 
@@ -41,6 +39,7 @@ private:
     Document* docFor(QWidget* view);
     void openModule(const QString& kind, const QString& title);
     bool confirmClose(Document* doc);
+    void updateTabBarVisibility();
 
     QTabWidget* m_tabs = nullptr;
     StartPage*  m_start = nullptr;

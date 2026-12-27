@@ -27,23 +27,22 @@ jobs:
       - name: build
         run: cmake --build build --parallel
 
-      # собираем портативную папку со всем необходимым
+      # собираем портативную папку: все данные строго внутри X
       - name: stage portable folder
         run: |
           STAGE=$PWD/stage/FreeOffice-linux-x86_64
           mkdir -p $STAGE/lib $STAGE/plugins/platforms
           mkdir -p $STAGE/plugins/imageformats $STAGE/plugins/styles
           mkdir -p $STAGE/cache $STAGE/config $STAGE/data $STAGE/state $STAGE/tmp $STAGE/mods
-          mkdir -p $STAGE/icons
+          mkdir -p $STAGE/languages
 
           cp build/freeoffice $STAGE/freeoffice
           chmod +x $STAGE/freeoffice
           touch $STAGE/.portable
-          cp icon.svg $STAGE/icons/freeoffice.svg
 
           # языки
           if [ -d lang ]; then
-            cp -r lang $STAGE/languages
+            cp -r lang/* $STAGE/languages/ 2>/dev/null || true
           fi
 
           # qt плагины
@@ -73,7 +72,7 @@ jobs:
           src=$(ldconfig -p | awk '/libzip\.so\.5 /{print $NF; exit}')
           [ -n "$src" ] && cp -L "$src" $STAGE/lib/
 
-          # запускалка
+          # запускалка: все env направлены внутрь X
           cat > $STAGE/freeoffice.sh <<'EOF'
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
@@ -86,18 +85,6 @@ jobs:
           export XDG_DATA_HOME="$HERE/data"
           export XDG_STATE_HOME="$HERE/state"
           export TMPDIR="$HERE/tmp"
-
-          # иконка и ярлык сразу с абсолютным путем
-          if [ -f "$HERE/icons/freeoffice.svg" ]; then
-            if [ -f "$HERE/freeoffice.desktop" ]; then
-              sed -i "s|Icon=.*|Icon=$HERE/icons/freeoffice.svg|" "$HERE/freeoffice.desktop" 2>/dev/null || true
-              sed -i "s|Path=.*|Path=$HERE|" "$HERE/freeoffice.desktop" 2>/dev/null || true
-              mkdir -p "$HOME/.local/share/applications"
-              cp "$HERE/freeoffice.desktop" "$HOME/.local/share/applications/freeoffice.desktop" 2>/dev/null || true
-              chmod +x "$HOME/.local/share/applications/freeoffice.desktop" 2>/dev/null || true
-            fi
-          fi
-
           LD_LIBRARY_PATH="$HERE/lib" "$HERE/freeoffice" "$@"
           rc=$?
           if [ $rc -ne 0 ]; then
@@ -116,6 +103,7 @@ jobs:
           EOF
           chmod +x $STAGE/freeoffice.sh
 
+          # ярлык для меню приложений (иконка берется из ресурса бинарника)
           cat > $STAGE/freeoffice.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
@@ -128,7 +116,7 @@ jobs:
           EOF
           chmod +x $STAGE/freeoffice.desktop
 
-          # пример .env
+          # пример .env без секретов
           cat > $STAGE/.env <<'EOF'
           # FreeOffice portable settings
           # SMTP_HOST=smtp.gmail.com

@@ -5,6 +5,11 @@
 #include <QStyleFactory>
 #include <QSettings>
 #include <QProcess>
+#include <QDir>
+#include <QFile>
+#include <QLocale>
+#include <QMap>
+#include <QCoreApplication>
 
 enum class ThemeMode { Auto, Light, Dark };
 
@@ -16,16 +21,13 @@ inline ThemeMode currentThemeMode() {
     return ThemeMode::Auto;
 }
 
-inline bool systemPrefersDark() {
-    // gnome
-    QProcess g;
-    g.start("gsettings", {"get", "org.gnome.desktop.interface", "color-scheme"});
-    g.waitForFinished(300);
-    const QString gs = QString::fromUtf8(g.readAllStandardOutput());
-    if (gs.contains("prefer-dark")) return true;
-    if (gs.contains("prefer-light")) return false;
+inline QString currentThemeName() {
+    QSettings s("FreeOffice", "FreeOffice");
+    return s.value("ui/theme", "auto").toString();
+}
 
-    // kde plasma 6
+// системная тема: kde6 -> kde5 -> gnome -> палитра -> тёмная
+inline bool systemPrefersDark() {
     QProcess k6;
     k6.start("kreadconfig6", {"--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"});
     k6.waitForFinished(300);
@@ -35,7 +37,6 @@ inline bool systemPrefersDark() {
         if (ks6.contains("light") || ks6.contains("breeze") || ks6.contains("default")) return false;
     }
 
-    // kde plasma 5
     QProcess k5;
     k5.start("kreadconfig5", {"--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"});
     k5.waitForFinished(300);
@@ -45,14 +46,15 @@ inline bool systemPrefersDark() {
         if (ks5.contains("light") || ks5.contains("breeze") || ks5.contains("default")) return false;
     }
 
-    // переменные окружения
-    const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower();
-    if (!desktop.isEmpty()) {
-        // по палитре всё равно решим в конце
-    }
+    QProcess g;
+    g.start("gsettings", {"get", "org.gnome.desktop.interface", "color-scheme"});
+    g.waitForFinished(300);
+    const QString gs = QString::fromUtf8(g.readAllStandardOutput());
+    if (gs.contains("prefer-dark")) return true;
+    if (gs.contains("prefer-light")) return false;
 
-    // финальный fallback по палитре окна
-    return qApp->palette().color(QPalette::Window).lightness() < 128;
+    // fallback на тёмную если не удалось определить
+    return true;
 }
 
 inline bool effectiveDark() {
@@ -60,6 +62,12 @@ inline bool effectiveDark() {
     if (m == ThemeMode::Dark)  return true;
     if (m == ThemeMode::Light) return false;
     return systemPrefersDark();
+}
+
+// системный язык: ru_RU -> ru, de_DE -> de, если не найден -> en
+inline QString systemLanguage() {
+    const QString sys = QLocale::system().name();
+    return sys.split('_').value(0).toLower();
 }
 
 inline QString lightStyle() {
@@ -96,7 +104,7 @@ inline QString darkStyle() {
         QMenuBar::item:selected { background: #094771; }
         QMenu { background: #252526; color: #d4d4d4; border: 1px solid #3c3c3c; padding: 4px; }
         QMenu::item { padding: 6px 24px 6px 12px; border-radius: 3px; }
-        QMenu::item::selected { background: #094771; }
+        QMenu::item:selected { background: #094771; }
         QTabWidget::pane { border: none; background: #1e1e1e; }
         QTabBar::tab { background: #2d2d30; color: #d4d4d4; padding: 6px 14px; border: 1px solid #3c3c3c; border-bottom: none; margin-right: 2px; }
         QTabBar::tab:selected { background: #1e1e1e; font-weight: 600; }
@@ -114,7 +122,50 @@ inline QString darkStyle() {
     )";
 }
 
-inline void applyTheme() {
+// список имён пользовательских тем из themes/
+inline QStringList availableCustomThemes(const QString& appDir) {
+    QStringList out;
+    QDir d(appDir + "/themes");
+    if (!d.exists()) return out;
+    for (const QFileInfo& fi : d.entryInfoList({"*.qss"}, QDir::Files))
+        out << fi.baseName();
+    return out;
+}
+
+inline QString loadCustomTheme(const QString& appDir, const QString& name) {
+    QFile f(appDir + "/themes/" + name + ".qss");
+    if (!f.open(QIODevice::ReadOnly)) return {};
+    return QString::fromUtf8(f.readAll());
+}
+
+// применить тему: имя = auto | light | dark | <custom>
+inline void applyThemeWithName(const QString& appDir, const QString& name) {
     qApp->setStyle(QStyleFactory::create("Fusion"));
+
+    if (name == "auto") {
+        qApp->setStyleSheet(effectiveDark() ? darkStyle() : lightStyle());
+        return;
+    }
+    if (name == "light") {
+        qApp->setStyleSheet(lightStyle());
+        return;
+    }
+    if (name == "dark") {
+        qApp->setStyleSheet(darkStyle());
+        return;
+    }
+
+    // пользовательская тема из themes/
+    const QString qss = loadCustomTheme(appDir, name);
+    if (!qss.isEmpty()) {
+        qApp->setStyleSheet(qss);
+        return;
+    }
+
+    // fallback
     qApp->setStyleSheet(effectiveDark() ? darkStyle() : lightStyle());
+}
+
+inline void applyTheme() {
+    applyThemeWithName(QCoreApplication::applicationDirPath(), currentThemeName());
 }

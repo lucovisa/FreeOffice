@@ -33,7 +33,6 @@
 #include <QSettings>
 #include <QTextEdit>
 #include <QIcon>
-#include <QPushButton>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setWindowTitle(T("app.title"));
@@ -59,7 +58,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     appsMenu->addAction("Loop",         this, &MainWindow::newLoop);
     appsMenu->addAction("Lists",        this, &MainWindow::newLists);
     appsMenu->addSeparator();
-    appsMenu->addAction("Mail",         this, &MainWindow::newMail);
+    appsMenu->addAction("Mail",             this, &MainWindow::newMail);
     appsMenu->addAction("Password Manager", this, &MainWindow::newPasswordManager);
 
     auto* helpMenu = menuBar()->addMenu(T("menu.help"));
@@ -95,13 +94,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(m_start, &StartPage::newSpreadsheetRequested, this, &MainWindow::newSpreadsheet);
     connect(m_start, &StartPage::newPresentationRequested,this, &MainWindow::newPresentation);
     connect(m_start, &StartPage::openRequested,           this, &MainWindow::openFile);
-    connect(m_start, &StartPage::themeAutoRequested,      this, &MainWindow::onThemeAuto);
-    connect(m_start, &StartPage::themeLightRequested,     this, &MainWindow::onThemeLight);
-    connect(m_start, &StartPage::themeDarkRequested,      this, &MainWindow::onThemeDark);
+    connect(m_start, &StartPage::themeChanged,            this, &MainWindow::onThemeChanged);
     connect(m_start, &StartPage::languageChanged,         this, &MainWindow::onLanguageChanged);
     connect(m_start, &StartPage::aboutRequested,          this, &MainWindow::onAbout);
 
     connect(m_tabs, &QTabWidget::currentChanged, this, [this](int){
+        updateTabBarVisibility();
         auto* w = m_tabs->currentWidget();
         if (w == m_start) { m_ribbon->setContext(""); return; }
         auto* doc = docFor(w);
@@ -116,9 +114,17 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
         m_viewToDoc.remove(w);
         m_tabs->removeTab(i);
         w->deleteLater();
+        updateTabBarVisibility();
         if (m_tabs->currentWidget() == m_start)
             m_ribbon->setContext("");
     });
+
+    updateTabBarVisibility();
+}
+
+void MainWindow::updateTabBarVisibility() {
+    const bool onStart = (m_tabs->currentWidget() == m_start);
+    m_tabs->tabBar()->setVisible(!onStart);
 }
 
 bool MainWindow::confirmClose(Document* doc) {
@@ -128,11 +134,8 @@ bool MainWindow::confirmClose(Document* doc) {
         QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
     if (r == QMessageBox::Cancel) return false;
     if (r == QMessageBox::Save) {
-        if (doc->filePath().isEmpty()) {
-            onSaveAs();
-        } else {
-            doc->save(doc->filePath());
-        }
+        if (doc->filePath().isEmpty()) onSaveAs();
+        else doc->save(doc->filePath());
         return !doc->isModified();
     }
     return true;
@@ -157,6 +160,7 @@ void MainWindow::addTab(QWidget* view, Document* doc, const QString& title) {
         if (!mod && t.endsWith('*')) m_tabs->setTabText(idx, t.chopped(1));
     });
     m_ribbon->setContext(doc->type());
+    updateTabBarVisibility();
 }
 
 Document* MainWindow::docFor(QWidget* view) {
@@ -199,21 +203,6 @@ void MainWindow::openModule(const QString& kind, const QString& title) {
     else if (kind == "loop")  view = new LoopView(d);
     else if (kind == "lists") view = new ListsView(d);
     else view = new NoteView(d);
-
-    auto* exitBtn = new QPushButton(QString::fromUtf8("Выход"), view);
-    exitBtn->setStyleSheet(
-        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; "
-        "border-radius: 3px; border: none; font-weight: 600; }"
-        "QPushButton:hover { background: #e74c3c; }");
-    connect(exitBtn, &QPushButton::clicked, this, [this, view](){
-        int idx = m_tabs->indexOf(view);
-        if (idx >= 0) emit m_tabs->tabCloseRequested(idx);
-    });
-    exitBtn->setParent(view);
-    exitBtn->move(10, 10);
-    exitBtn->show();
-    exitBtn->raise();
-
     addTab(view, d, title);
 }
 
@@ -227,42 +216,16 @@ void MainWindow::newLists()       { openModule("lists",       "Lists"); }
 
 void MainWindow::newMail() {
     auto* view = new MailView(this);
-    auto* exitBtn = new QPushButton(QString::fromUtf8("Выход"), view);
-    exitBtn->setStyleSheet(
-        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; "
-        "border-radius: 3px; border: none; font-weight: 600; }"
-        "QPushButton:hover { background: #e74c3c; }");
-    connect(exitBtn, &QPushButton::clicked, this, [this, view](){
-        int idx = m_tabs->indexOf(view);
-        if (idx >= 0) m_tabs->removeTab(idx);
-        view->deleteLater();
-    });
-    exitBtn->setParent(view);
-    exitBtn->move(10, 10);
-    exitBtn->show();
-    exitBtn->raise();
     m_tabs->addTab(view, "Mail");
     m_tabs->setCurrentWidget(view);
+    updateTabBarVisibility();
 }
 
 void MainWindow::newPasswordManager() {
     auto* view = new PasswordManager(this);
-    auto* exitBtn = new QPushButton(QString::fromUtf8("Выход"), view);
-    exitBtn->setStyleSheet(
-        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; "
-        "border-radius: 3px; border: none; font-weight: 600; }"
-        "QPushButton:hover { background: #e74c3c; }");
-    connect(exitBtn, &QPushButton::clicked, this, [this, view](){
-        int idx = m_tabs->indexOf(view);
-        if (idx >= 0) m_tabs->removeTab(idx);
-        view->deleteLater();
-    });
-    exitBtn->setParent(view);
-    exitBtn->move(10, 10);
-    exitBtn->show();
-    exitBtn->raise();
     m_tabs->addTab(view, "Password Manager");
     m_tabs->setCurrentWidget(view);
+    updateTabBarVisibility();
 }
 
 void MainWindow::onOpen() {
@@ -317,9 +280,11 @@ void MainWindow::onAbout() {
     box.exec();
 }
 
-void MainWindow::onThemeAuto()  { QSettings s("FreeOffice","FreeOffice"); s.setValue("ui/theme","auto");  applyTheme(); }
-void MainWindow::onThemeLight() { QSettings s("FreeOffice","FreeOffice"); s.setValue("ui/theme","light"); applyTheme(); }
-void MainWindow::onThemeDark()  { QSettings s("FreeOffice","FreeOffice"); s.setValue("ui/theme","dark");  applyTheme(); }
+void MainWindow::onThemeChanged(const QString& name) {
+    QSettings s("FreeOffice", "FreeOffice");
+    s.setValue("ui/theme", name);
+    applyThemeWithName(QCoreApplication::applicationDirPath(), name);
+}
 
 void MainWindow::onFontChanged(const QString& family, int size) {
     QSettings s("FreeOffice", "FreeOffice");

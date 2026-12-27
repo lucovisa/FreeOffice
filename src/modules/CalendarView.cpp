@@ -1,15 +1,14 @@
 #include "CalendarView.hpp"
 #include "ModuleDocument.hpp"
-#include "ModuleHeader.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
-#include <QLabel>
 #include <QPushButton>
 #include <QLineEdit>
 #include <QCalendarWidget>
 #include <QListWidget>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QDate>
 
 CalendarView::CalendarView(ModuleDocument* doc, QWidget* parent)
     : QWidget(parent), m_doc(doc) {
@@ -17,19 +16,25 @@ CalendarView::CalendarView(ModuleDocument* doc, QWidget* parent)
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
 
-    lay->addWidget(makeModuleHeader("Calendar", this, [this]{ close(); }));
+    // своя верхняя панель: навигация по датам
+    auto* top = new QHBoxLayout;
+    top->setContentsMargins(12, 8, 12, 8);
+    auto* btnToday = new QPushButton("Сегодня", this);
+    auto* btnPrev  = new QPushButton("‹", this);
+    auto* btnNext  = new QPushButton("›", this);
+    top->addWidget(btnPrev);
+    top->addWidget(btnToday);
+    top->addWidget(btnNext);
+    top->addStretch();
+    lay->addLayout(top);
 
-    auto* content = new QWidget(this);
-    auto* cl = new QHBoxLayout(content);
-    cl->setContentsMargins(16, 8, 16, 16);
-    cl->setSpacing(8);
+    auto* split = new QHBoxLayout;
 
     m_cal = new QCalendarWidget(this);
     m_cal->setGridVisible(true);
-    cl->addWidget(m_cal, 2);
+    split->addWidget(m_cal, 2);
 
     auto* right = new QVBoxLayout;
-    right->addWidget(new QLabel("События выбранного дня", this));
     m_events = new QListWidget(this);
     right->addWidget(m_events, 1);
 
@@ -41,8 +46,8 @@ CalendarView::CalendarView(ModuleDocument* doc, QWidget* parent)
     addRow->addWidget(addBtn);
     right->addLayout(addRow);
 
-    cl->addLayout(right, 1);
-    lay->addWidget(content, 1);
+    split->addLayout(right, 1);
+    lay->addLayout(split, 1);
 
     auto reload = [this]() {
         m_events->clear();
@@ -51,6 +56,9 @@ CalendarView::CalendarView(ModuleDocument* doc, QWidget* parent)
         for (const auto& v : arr) m_events->addItem(v.toString());
     };
     connect(m_cal, &QCalendarWidget::selectionChanged, this, reload);
+    connect(btnToday, &QPushButton::clicked, this, [this]{ m_cal->setSelectedDate(QDate::currentDate()); });
+    connect(btnPrev, &QPushButton::clicked, this, [this]{ m_cal->showPreviousMonth(); });
+    connect(btnNext, &QPushButton::clicked, this, [this]{ m_cal->showNextMonth(); });
 
     connect(addBtn, &QPushButton::clicked, this, [this, evInput, reload](){
         const QString text = evInput->text().trimmed();

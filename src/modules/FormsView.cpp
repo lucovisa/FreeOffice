@@ -1,32 +1,49 @@
 #include "FormsView.hpp"
 #include "ModuleDocument.hpp"
-#include "ModuleHeader.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
 #include <QPushButton>
+#include <QListWidget>
 #include <QJsonArray>
 
 FormsView::FormsView(ModuleDocument* doc, QWidget* parent)
     : QWidget(parent), m_doc(doc) {
-    auto* lay = new QVBoxLayout(this);
+    auto* lay = new QHBoxLayout(this);
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
-    lay->addWidget(makeModuleHeader("Forms", this, [this]{ close(); }));
 
-    auto* content = new QWidget(this);
-    auto* cl = new QVBoxLayout(content);
-    cl->setContentsMargins(16, 8, 16, 16);
-    cl->setSpacing(8);
+    // палитра компонентов слева
+    auto* palette = new QListWidget(this);
+    palette->setFixedWidth(200);
+    palette->addItem("Text field");
+    palette->addItem("Multiple choice");
+    palette->addItem("Checkbox");
+    palette->addItem("Dropdown");
+    palette->addItem("Rating");
+    lay->addWidget(palette);
+
+    // конструктор по центру
+    auto* center = new QVBoxLayout;
+    auto* title = new QLabel("Form", this);
+    title->setStyleSheet("font-size: 16pt; font-weight: bold; padding: 8px;");
+    center->addWidget(title);
 
     m_formLay = new QVBoxLayout;
-    cl->addLayout(m_formLay);
+    center->addLayout(m_formLay);
 
     auto* addBtn = new QPushButton("Добавить поле", this);
-    cl->addWidget(addBtn);
-    cl->addStretch();
-    lay->addWidget(content, 1);
+    center->addWidget(addBtn);
+    center->addStretch();
+    lay->addLayout(center, 1);
+
+    // предпросмотр справа
+    auto* preview = new QTextEdit(this);
+    preview->setReadOnly(true);
+    preview->setFixedWidth(260);
+    preview->setPlainText("Form preview");
+    lay->addWidget(preview);
 
     QJsonArray fields = m_doc->data().value("fields").toArray();
     for (const auto& v : fields) {

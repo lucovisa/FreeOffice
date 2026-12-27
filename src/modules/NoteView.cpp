@@ -1,6 +1,5 @@
 #include "NoteView.hpp"
 #include "ModuleDocument.hpp"
-#include "ModuleHeader.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QPushButton>
@@ -8,6 +7,7 @@
 #include <QTextEdit>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QToolBar>
 
 NoteView::NoteView(ModuleDocument* doc, QWidget* parent)
     : QWidget(parent), m_doc(doc) {
@@ -15,11 +15,19 @@ NoteView::NoteView(ModuleDocument* doc, QWidget* parent)
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
 
-    lay->addWidget(makeModuleHeader("Note", this, [this]{ close(); }));
+    // панель форматирования как в OneNote
+    auto* tb = new QToolBar(this);
+    tb->addAction("Жирный");
+    tb->addAction("Курсив");
+    tb->addAction("Подчеркнутый");
+    tb->addSeparator();
+    tb->addAction("Список");
+    tb->addAction("Заголовок");
+    lay->addWidget(tb);
 
     auto* content = new QWidget(this);
     auto* cl = new QHBoxLayout(content);
-    cl->setContentsMargins(16, 8, 16, 16);
+    cl->setContentsMargins(8, 8, 8, 8);
     cl->setSpacing(8);
 
     auto* left = new QVBoxLayout;
@@ -44,19 +52,6 @@ NoteView::NoteView(ModuleDocument* doc, QWidget* parent)
         m_list->addItem(obj.value("title").toString());
     }
     if (m_list->count() > 0) m_list->setCurrentRow(0);
-
-    auto saveNote = [this](int row) {
-        if (row < 0) return;
-        QJsonArray notes;
-        for (int i = 0; i < m_list->count(); ++i) {
-            QJsonObject o;
-            o["title"] = m_list->item(i)->text();
-            o["text"] = (i == row ? m_editor->toPlainText() : "");
-            notes.append(o);
-        }
-        m_doc->data()["notes"] = notes;
-        m_doc->setModified(true);
-    };
 
     connect(addBtn, &QPushButton::clicked, this, [this](){
         const QString t = QString("Заметка %1").arg(m_list->count() + 1);

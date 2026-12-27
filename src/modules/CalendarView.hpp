@@ -2,6 +2,7 @@
 #include <QWidget>
 class QCalendarWidget;
 class QListWidget;
+class QLineEdit;
 class ModuleDocument;
 
 class CalendarView : public QWidget {

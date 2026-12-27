@@ -2,7 +2,7 @@
 #include <QWidget>
 #include <QListWidget>
 #include <QStackedWidget>
-#include <QComboBox>
+class QComboBox;
 
 class StartPage : public QWidget {
     Q_OBJECT
@@ -14,9 +14,7 @@ signals:
     void newDocumentRequested();
     void newSpreadsheetRequested();
     void newPresentationRequested();
-    void themeAutoRequested();
-    void themeLightRequested();
-    void themeDarkRequested();
+    void themeChanged(const QString& name);
     void languageChanged(const QString& code);
     void aboutRequested();
 

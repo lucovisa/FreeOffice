@@ -1,11 +1,11 @@
 #include "ListsView.hpp"
 #include "ModuleDocument.hpp"
-#include "ModuleHeader.hpp"
 #include <QVBoxLayout>
 #include <QHBoxLayout>
 #include <QPushButton>
 #include <QLineEdit>
-#include <QListWidget>
+#include <QTableWidget>
+#include <QHeaderView>
 #include <QJsonArray>
 
 ListsView::ListsView(ModuleDocument* doc, QWidget* parent)
@@ -13,35 +13,43 @@ ListsView::ListsView(ModuleDocument* doc, QWidget* parent)
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
-    lay->addWidget(makeModuleHeader("Lists", this, [this]{ close(); }));
 
-    auto* content = new QWidget(this);
-    auto* cl = new QVBoxLayout(content);
-    cl->setContentsMargins(16, 8, 16, 16);
-    cl->setSpacing(8);
-
-    auto* top = new QHBoxLayout;
+    // панель фильтров сверху
+    auto* filterBar = new QHBoxLayout;
+    filterBar->setContentsMargins(12, 8, 12, 8);
     m_input = new QLineEdit(this);
-    m_input->setPlaceholderText("Новый элемент...");
-    auto* addBtn = new QPushButton("Добавить", this);
-    top->addWidget(m_input);
-    top->addWidget(addBtn);
-    cl->addLayout(top);
+    m_input->setPlaceholderText("Фильтр...");
+    auto* addBtn = new QPushButton("Добавить элемент", this);
+    filterBar->addWidget(m_input);
+    filterBar->addWidget(addBtn);
+    filterBar->addStretch();
+    lay->addLayout(filterBar);
 
-    m_list = new QListWidget(this);
-    cl->addWidget(m_list, 1);
-    lay->addWidget(content, 1);
+    // таблица
+    auto* table = new QTableWidget(0, 2, this);
+    table->setHorizontalHeaderLabels({"Элемент", "Статус"});
+    table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
+    lay->addWidget(table, 1);
 
     QJsonArray arr = m_doc->data().value("items").toArray();
-    for (const auto& v : arr) m_list->addItem(v.toString());
+    for (const auto& v : arr) {
+        int r = table->rowCount();
+        table->insertRow(r);
+        table->setItem(r, 0, new QTableWidgetItem(v.toString()));
+        table->setItem(r, 1, new QTableWidgetItem("Open"));
+    }
 
-    connect(addBtn, &QPushButton::clicked, this, [this](){
+    connect(addBtn, &QPushButton::clicked, this, [this, table](){
         const QString t = m_input->text().trimmed();
         if (t.isEmpty()) return;
-        m_list->addItem(t);
+        int r = table->rowCount();
+        table->insertRow(r);
+        table->setItem(r, 0, new QTableWidgetItem(t));
+        table->setItem(r, 1, new QTableWidgetItem("Open"));
         m_input->clear();
         QJsonArray a;
-        for (int i = 0; i < m_list->count(); ++i) a.append(m_list->item(i)->text());
+        for (int i = 0; i < table->rowCount(); ++i)
+            a.append(table->item(i, 0)->text());
         m_doc->data()["items"] = a;
         m_doc->setModified(true);
     });

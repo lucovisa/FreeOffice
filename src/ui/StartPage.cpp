@@ -1,6 +1,7 @@
 #include "StartPage.hpp"
 #include "core/i18n.hpp"
 #include "ui/theme.hpp"
+#include "core/PortableEnv.hpp"
 #include <QListWidget>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -10,6 +11,9 @@
 #include <QFrame>
 #include <QSettings>
 #include <QMouseEvent>
+#include <QComboBox>
+#include <QLineEdit>
+#include <QFontComboBox>
 #include <functional>
 
 namespace {
@@ -32,7 +36,6 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // левая навигация без эмодзи и без дублирования о программе
     auto* nav = new QListWidget(this);
     nav->setFixedWidth(220);
     nav->setFrameShape(QFrame::NoFrame);
@@ -46,7 +49,6 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     m_contentStack = new QStackedWidget(this);
     root->addWidget(m_contentStack, 1);
 
-    // 0 главная
     auto* homePage = new QWidget;
     auto* hLay = new QVBoxLayout(homePage);
     hLay->setContentsMargins(36, 36, 36, 36);
@@ -124,11 +126,11 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
 
     m_contentStack->addWidget(homePage);
 
-    // 1 настройки
+    // настройки
     auto* settingsPage = new QWidget;
     auto* sLay = new QVBoxLayout(settingsPage);
     sLay->setContentsMargins(36, 36, 36, 36);
-    sLay->setSpacing(16);
+    sLay->setSpacing(12);
 
     auto* sTitle = new QLabel(T("start.nav.settings"), settingsPage);
     sTitle->setStyleSheet("font-size: 20pt; font-weight: bold;");
@@ -140,6 +142,12 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     m_themeCombo->addItem(T("view.theme.auto"), "auto");
     m_themeCombo->addItem(T("view.theme.light"), "light");
     m_themeCombo->addItem(T("view.theme.dark"), "dark");
+
+    // пользовательские темы из themes/
+    const QString appDir = QCoreApplication::applicationDirPath();
+    for (const QString& name : availableCustomThemes(appDir))
+        m_themeCombo->addItem(name, name);
+
     QSettings st("FreeOffice", "FreeOffice");
     int themeIdx = m_themeCombo->findData(st.value("ui/theme", "auto").toString());
     if (themeIdx >= 0) m_themeCombo->setCurrentIndex(themeIdx);
@@ -150,18 +158,30 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     auto* langRow = new QHBoxLayout;
     langRow->addWidget(new QLabel(T("view.language") + ":"));
     m_langCombo = new QComboBox(settingsPage);
+    m_langCombo->addItem("Auto", "auto");
     for (const QString& code : I18n::instance().languages())
         m_langCombo->addItem(I18n::instance().langName(code), code);
-    int langIdx = m_langCombo->findData(I18n::instance().current());
+    int langIdx = m_langCombo->findData(st.value("ui/language", "auto").toString());
     if (langIdx >= 0) m_langCombo->setCurrentIndex(langIdx);
     langRow->addWidget(m_langCombo);
     langRow->addStretch();
     sLay->addLayout(langRow);
 
+    auto* fontRow = new QHBoxLayout;
+    fontRow->addWidget(new QLabel("Шрифт по умолчанию:"));
+    auto* fontCombo = new QFontComboBox(settingsPage);
+    fontCombo->setCurrentFont(QFont(st.value("ui/fontFamily", "Noto Sans").toString()));
+    fontRow->addWidget(fontCombo);
+    fontRow->addStretch();
+    sLay->addLayout(fontRow);
+
+    auto* envLabel = new QLabel("Портативный .env: " + PortableEnv::instance().path(), settingsPage);
+    envLabel->setStyleSheet("color: #888;");
+    sLay->addWidget(envLabel);
+
     sLay->addStretch();
     m_contentStack->addWidget(settingsPage);
 
-    // 2 последние
     auto* recentPage = new QWidget;
     auto* rLay = new QVBoxLayout(recentPage);
     rLay->setContentsMargins(36, 36, 36, 36);
@@ -185,13 +205,14 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     connect(openBtn, &QPushButton::clicked, this, &StartPage::onOpenFileClicked);
 
     connect(m_themeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int){
-        const QString v = m_themeCombo->currentData().toString();
-        if (v == "auto") emit themeAutoRequested();
-        else if (v == "light") emit themeLightRequested();
-        else emit themeDarkRequested();
+        emit themeChanged(m_themeCombo->currentData().toString());
     });
     connect(m_langCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int){
         emit languageChanged(m_langCombo->currentData().toString());
+    });
+    connect(fontCombo, &QFontComboBox::currentFontChanged, this, [](const QFont& f){
+        QSettings s("FreeOffice", "FreeOffice");
+        s.setValue("ui/fontFamily", f.family());
     });
     connect(m_recent, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* it){
         emit openRequested(it->text());

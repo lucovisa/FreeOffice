@@ -9,6 +9,7 @@
 #include <QLabel>
 #include <QComboBox>
 #include <QFontComboBox>
+#include <QStyle>
 
 namespace {
 
@@ -35,11 +36,13 @@ QFrame* makeSep() {
     return f;
 }
 
-QToolButton* bigBtn(const QString& text, const QString& glyph = {}) {
+QToolButton* bigBtn(const QString& text, QStyle::StandardPixmap icon) {
     auto* b = new QToolButton;
-    b->setText((glyph.isEmpty() ? "" : glyph + "\n") + text);
-    b->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    b->setMinimumSize(64, 54);
+    b->setText(text);
+    b->setIcon(b->style()->standardIcon(icon));
+    b->setIconSize({24, 24});
+    b->setToolButtonStyle(Qt::ToolButtonTextUnderIcon);
+    b->setMinimumSize(72, 64);
     return b;
 }
 
@@ -83,9 +86,9 @@ QWidget* Ribbon::makeDocumentTab() {
     lay->setContentsMargins(6, 4, 6, 4);
     lay->setSpacing(6);
 
-    auto* bNew  = bigBtn(T("home.new"));
-    auto* bOpen = bigBtn(T("home.open"));
-    auto* bSave = bigBtn(T("home.save"));
+    auto* bNew  = bigBtn(T("home.new"),  QStyle::SP_FileIcon);
+    auto* bOpen = bigBtn(T("home.open"), QStyle::SP_DialogOpenButton);
+    auto* bSave = bigBtn(T("home.save"), QStyle::SP_DialogSaveButton);
     lay->addWidget(makeGroup(T("menu.file"), {bNew, bOpen, bSave}));
     lay->addWidget(makeSep());
 
@@ -106,15 +109,15 @@ QWidget* Ribbon::makeDocumentTab() {
     lay->addWidget(makeGroup(T("ribbon.font"), {fontBox}));
     lay->addWidget(makeSep());
 
-    auto* bBold = bigBtn(T("home.bold"));
-    auto* bItalic = bigBtn(T("home.italic"));
-    auto* bUnderline = bigBtn(T("home.underline"));
+    auto* bBold = bigBtn(T("home.bold"),      QStyle::SP_FileDialogDetailedView);
+    auto* bItalic = bigBtn(T("home.italic"),  QStyle::SP_FileDialogListView);
+    auto* bUnderline = bigBtn(T("home.underline"), QStyle::SP_FileDialogInfoView);
     lay->addWidget(makeGroup(T("menu.format"), {bBold, bItalic, bUnderline}));
     lay->addWidget(makeSep());
 
-    auto* bLeft = bigBtn(T("home.alignLeft"));
-    auto* bCenter = bigBtn(T("home.alignCenter"));
-    auto* bRight = bigBtn(T("home.alignRight"));
+    auto* bLeft = bigBtn(T("home.alignLeft"),    QStyle::SP_ArrowLeft);
+    auto* bCenter = bigBtn(T("home.alignCenter"),QStyle::SP_ArrowUp);
+    auto* bRight = bigBtn(T("home.alignRight"),  QStyle::SP_ArrowRight);
     lay->addWidget(makeGroup(T("ribbon.layout"), {bLeft, bCenter, bRight}));
     lay->addStretch();
 
@@ -146,9 +149,9 @@ QWidget* Ribbon::makeInsertTab() {
     lay->setContentsMargins(6, 4, 6, 4);
     lay->setSpacing(6);
 
-    auto* bTable = bigBtn(T("insert.table"));
-    auto* bImage = bigBtn(T("insert.image"));
-    auto* bLink  = bigBtn(T("insert.link"));
+    auto* bTable = bigBtn(T("insert.table"), QStyle::SP_FileDialogContentsView);
+    auto* bImage = bigBtn(T("insert.image"), QStyle::SP_FileDialogStart);
+    auto* bLink  = bigBtn(T("insert.link"),  QStyle::SP_ComputerIcon);
     lay->addWidget(makeGroup(T("ribbon.insert"), {bTable, bImage, bLink}));
     lay->addStretch();
 
@@ -174,7 +177,7 @@ QWidget* Ribbon::makeLayoutTab() {
     lay->addWidget(makeGroup(T("ribbon.page"), {m_pageCombo}));
     lay->addWidget(makeSep());
 
-    auto* bSlide = bigBtn(T("insert.slide"));
+    auto* bSlide = bigBtn(T("insert.slide"), QStyle::SP_FileDialogNewFolder);
     lay->addWidget(makeGroup(T("ribbon.layout"), {bSlide}));
     lay->addStretch();
 
@@ -190,7 +193,7 @@ QWidget* Ribbon::makeReviewTab() {
     lay->setContentsMargins(6, 4, 6, 4);
     lay->setSpacing(6);
 
-    auto* bSpell = bigBtn(T("review.spell"));
+    auto* bSpell = bigBtn(T("review.spell"), QStyle::SP_DialogApplyButton);
     lay->addWidget(makeGroup(T("ribbon.review"), {bSpell}));
     lay->addStretch();
 

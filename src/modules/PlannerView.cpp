@@ -1,9 +1,11 @@
 #include "PlannerView.hpp"
 #include "ModuleDocument.hpp"
-#include "ModuleHeader.hpp"
 #include <QVBoxLayout>
-#include <QTableWidget>
-#include <QHeaderView>
+#include <QHBoxLayout>
+#include <QLabel>
+#include <QPushButton>
+#include <QListWidget>
+#include <QFrame>
 #include <QJsonArray>
 #include <QJsonObject>
 
@@ -12,22 +14,32 @@ PlannerView::PlannerView(ModuleDocument* doc, QWidget* parent)
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
-    lay->addWidget(makeModuleHeader("Planner", this, [this]{ close(); }));
 
-    auto* content = new QWidget(this);
-    auto* cl = new QVBoxLayout(content);
-    cl->setContentsMargins(16, 8, 16, 16);
-    cl->setSpacing(8);
+    // канбан доска: 3 колонки
+    auto* board = new QHBoxLayout;
+    board->setContentsMargins(12, 12, 12, 12);
+    board->setSpacing(12);
 
-    m_table = new QTableWidget(12, 7, this);
-    m_table->setHorizontalHeaderLabels({"Пн","Вт","Ср","Чт","Пт","Сб","Вс"});
-    m_table->horizontalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    m_table->verticalHeader()->setSectionResizeMode(QHeaderView::Stretch);
-    cl->addWidget(m_table, 1);
-    lay->addWidget(content, 1);
+    auto makeCol = [this](const QString& title) {
+        auto* col = new QFrame(this);
+        col->setFrameShape(QFrame::StyledPanel);
+        auto* cl = new QVBoxLayout(col);
+        auto* lbl = new QLabel(title, col);
+        lbl->setStyleSheet("font-weight: bold; font-size: 12pt;");
+        cl->addWidget(lbl);
+        auto* list = new QListWidget(col);
+        cl->addWidget(list, 1);
+        auto* add = new QPushButton("+ Карточка", col);
+        cl->addWidget(add);
+        return QPair<QFrame*, QListWidget*>(col, list);
+    };
 
-    connect(m_table, &QTableWidget::cellChanged, this, [this](int row, int col){
-        m_doc->data()[QString("%1_%2").arg(row).arg(col)] = m_table->item(row, col)->text();
-        m_doc->setModified(true);
-    });
+    auto [colTodo, listTodo] = makeCol("To Do");
+    auto [colProg, listProg] = makeCol("In Progress");
+    auto [colDone, listDone] = makeCol("Done");
+    board->addWidget(colTodo);
+    board->addWidget(colProg);
+    board->addWidget(colDone);
+
+    lay->addLayout(board, 1);
 }
