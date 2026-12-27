@@ -39,6 +39,7 @@ private:
     void addTab(QWidget* view, Document* doc, const QString& title);
     Document* docFor(QWidget* view);
     void openModule(const QString& kind, const QString& title);
+    bool confirmClose(Document* doc);
 
     QTabWidget* m_tabs = nullptr;
     StartPage*  m_start = nullptr;

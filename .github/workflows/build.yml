@@ -41,7 +41,7 @@ jobs:
           touch $STAGE/.portable
           cp icon.svg $STAGE/icons/freeoffice.svg
 
-          # языки: в репо lang а в сборке languages
+          # языки
           if [ -d lang ]; then
             cp -r lang $STAGE/languages
           fi
@@ -53,17 +53,15 @@ jobs:
           cp -L $QT_PLUGINS/imageformats/*.so $STAGE/plugins/imageformats/ 2>/dev/null || true
           cp -L $QT_PLUGINS/styles/*.so $STAGE/plugins/styles/ 2>/dev/null || true
 
-          # собираем зависимости бинарника и плагинов
+          # зависимости бинарника и плагинов
           find $STAGE -name '*.so' -o -name '*.so.*' -o -name 'freeoffice' | \
             xargs ldd 2>/dev/null | awk '/=>/ && !/not found/ {print $3}' | sort -u | \
             while read so; do
               base=$(basename "$so")
-              # пропускаем совсем системные
               case "$base" in
                 libc.so.*|libm.so.*|libpthread.so.*|libdl.so.*|librt.so.*|ld-linux*|libstdc++.*|libgcc_s.*)
                   continue ;;
               esac
-              # системные gl/graphics/wayland оставляем системе
               case "$base" in
                 libGL*|libEGL*|libdrm*|libgbm*|libxcb*|libX11*|libXext*|libXau*|libXdmcp*|libbsd*|libmd*|libsystemd*|libudev*|libcap*|libgcrypt*|libgpg*|liblzma*|libzstd*|libz.so.*|libwayland-*|libxkbcommon*)
                   continue ;;
@@ -71,7 +69,7 @@ jobs:
               [ -f "$STAGE/lib/$base" ] || cp -L "$so" $STAGE/lib/
             done
 
-          # libzip отдельно
+          # libzip
           src=$(ldconfig -p | awk '/libzip\.so\.5 /{print $NF; exit}')
           [ -n "$src" ] && cp -L "$src" $STAGE/lib/
 
@@ -89,13 +87,15 @@ jobs:
           export XDG_STATE_HOME="$HERE/state"
           export TMPDIR="$HERE/tmp"
 
-          # установка иконки в систему при первом запуске
-          if [ -f "$HERE/icons/freeoffice.svg" ] && [ -d "$HOME/.local/share/icons" ]; then
-            mkdir -p "$HOME/.local/share/icons/hicolor/scalable/apps"
-            cp "$HERE/icons/freeoffice.svg" "$HOME/.local/share/icons/hicolor/scalable/apps/freeoffice.svg" 2>/dev/null || true
-          fi
-          if [ -f "$HERE/freeoffice.desktop" ] && [ -d "$HOME/.local/share/applications" ]; then
-            cp "$HERE/freeoffice.desktop" "$HOME/.local/share/applications/freeoffice.desktop" 2>/dev/null || true
+          # иконка и ярлык сразу с абсолютным путем
+          if [ -f "$HERE/icons/freeoffice.svg" ]; then
+            if [ -f "$HERE/freeoffice.desktop" ]; then
+              sed -i "s|Icon=.*|Icon=$HERE/icons/freeoffice.svg|" "$HERE/freeoffice.desktop" 2>/dev/null || true
+              sed -i "s|Path=.*|Path=$HERE|" "$HERE/freeoffice.desktop" 2>/dev/null || true
+              mkdir -p "$HOME/.local/share/applications"
+              cp "$HERE/freeoffice.desktop" "$HOME/.local/share/applications/freeoffice.desktop" 2>/dev/null || true
+              chmod +x "$HOME/.local/share/applications/freeoffice.desktop" 2>/dev/null || true
+            fi
           fi
 
           LD_LIBRARY_PATH="$HERE/lib" "$HERE/freeoffice" "$@"
@@ -116,7 +116,6 @@ jobs:
           EOF
           chmod +x $STAGE/freeoffice.sh
 
-          # ярлык для меню приложений
           cat > $STAGE/freeoffice.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
@@ -129,7 +128,17 @@ jobs:
           EOF
           chmod +x $STAGE/freeoffice.desktop
 
-      # загружаем папку как есть, без вложенного zip
+          # пример .env
+          cat > $STAGE/.env <<'EOF'
+          # FreeOffice portable settings
+          # SMTP_HOST=smtp.gmail.com
+          # SMTP_PORT=465
+          # SMTP_USER=
+          # SMTP_PASS=
+          # VAULT_PATH=./data/vault.enc
+          # DATA_DIR=./data
+          EOF
+
       - name: upload
         uses: actions/upload-artifact@v4
         with:
@@ -148,7 +157,6 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      # ndk и платформы ставим напрямую через предустановленный sdkmanager
       - name: setup android ndk
         run: |
           SDKMANAGER=$(find $ANDROID_SDK_ROOT -name sdkmanager 2>/dev/null | head -1)
@@ -160,7 +168,6 @@ jobs:
             "build-tools;34.0.0"
           echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/26.3.11579264" >> $GITHUB_ENV
 
-      # генерим иконки для android из svg
       - name: generate android icons
         run: |
           sudo apt-get install -y librsvg2-bin

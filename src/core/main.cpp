@@ -2,6 +2,7 @@
 #include "ui/MainWindow.hpp"
 #include "ui/theme.hpp"
 #include "core/i18n.hpp"
+#include "core/PortableEnv.hpp"
 #include "io/FormatRegistry.hpp"
 #include <QCommandLineParser>
 #include <QDir>
@@ -33,36 +34,20 @@ static void enablePortableMode(const QString& appDir) {
 
     for (const char* sub : {"cache", "config", "data", "state", "tmp", "mods", "languages"})
         QDir(appDir).mkpath(sub);
-
-    QSettings s(appDir + "/config/freeoffice.ini", QSettings::IniFormat);
-    const bool autoClean = s.value("portable/tmpAutoClean", true).toBool();
-    const qint64 limitMb = s.value("portable/tmpLimitMb", 10).toInt();
-
-    if (autoClean) {
-        QDir tmp(appDir + "/tmp");
-        qint64 total = 0;
-        for (const QFileInfo& fi : tmp.entryInfoList(QDir::Files))
-            total += fi.size();
-        if (total > limitMb * 1024 * 1024) {
-            tmp.removeRecursively();
-            QDir(appDir).mkpath("tmp");
-        }
-    }
 }
 
 int main(int argc, char** argv) {
     const QString appDir = appDirFromArgv(argv[0]);
     enablePortableMode(appDir);
+    PortableEnv::instance().load(appDir);
 
     Application app(argc, argv);
     app.setWindowIcon(QIcon(":/icon.svg"));
     FormatRegistry::registerBuiltin();
 
-    // языки лежат в languages рядом с бинарником
-    const QString langDir = qEnvironmentVariable(
-        "FREE_OFFICE_LANG_DIR", appDir + "/languages");
+    const QString langDir = qEnvironmentVariable("FREE_OFFICE_LANG_DIR",
+                                                 PortableEnv::instance().get("LANG_DIR", appDir + "/languages"));
     I18n::instance().loadAll(langDir);
-
     applyTheme();
 
     QCommandLineParser parser;

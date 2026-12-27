@@ -4,6 +4,7 @@
 #include <QPalette>
 #include <QStyleFactory>
 #include <QSettings>
+#include <QProcess>
 
 enum class ThemeMode { Auto, Light, Dark };
 
@@ -16,7 +17,41 @@ inline ThemeMode currentThemeMode() {
 }
 
 inline bool systemPrefersDark() {
-    // если у системы светлая палитра то светлая тема иначе темная
+    // gnome
+    QProcess g;
+    g.start("gsettings", {"get", "org.gnome.desktop.interface", "color-scheme"});
+    g.waitForFinished(300);
+    const QString gs = QString::fromUtf8(g.readAllStandardOutput());
+    if (gs.contains("prefer-dark")) return true;
+    if (gs.contains("prefer-light")) return false;
+
+    // kde plasma 6
+    QProcess k6;
+    k6.start("kreadconfig6", {"--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"});
+    k6.waitForFinished(300);
+    const QString ks6 = QString::fromUtf8(k6.readAllStandardOutput()).toLower();
+    if (!ks6.isEmpty()) {
+        if (ks6.contains("dark")) return true;
+        if (ks6.contains("light") || ks6.contains("breeze") || ks6.contains("default")) return false;
+    }
+
+    // kde plasma 5
+    QProcess k5;
+    k5.start("kreadconfig5", {"--file", "kdeglobals", "--group", "General", "--key", "ColorScheme"});
+    k5.waitForFinished(300);
+    const QString ks5 = QString::fromUtf8(k5.readAllStandardOutput()).toLower();
+    if (!ks5.isEmpty()) {
+        if (ks5.contains("dark")) return true;
+        if (ks5.contains("light") || ks5.contains("breeze") || ks5.contains("default")) return false;
+    }
+
+    // переменные окружения
+    const QString desktop = qEnvironmentVariable("XDG_CURRENT_DESKTOP").toLower();
+    if (!desktop.isEmpty()) {
+        // по палитре всё равно решим в конце
+    }
+
+    // финальный fallback по палитре окна
     return qApp->palette().color(QPalette::Window).lightness() < 128;
 }
 
@@ -36,14 +71,6 @@ inline QString lightStyle() {
         QMenu { background: #ffffff; color: #1e1e1e; border: 1px solid #d0d0d0; padding: 4px; }
         QMenu::item { padding: 6px 24px 6px 12px; border-radius: 3px; }
         QMenu::item:selected { background: #e5f1fb; }
-        QMenu::separator { height: 1px; background: #e0e0e0; margin: 4px 8px; }
-        QTabWidget#ribbonTabs::pane { background: #f3f3f3; border: none; border-bottom: 1px solid #d0d0d0; }
-        QTabWidget#ribbonTabs QTabBar::tab { background: #f3f3f3; color: #1e1e1e; padding: 6px 14px; border: 1px solid transparent; border-bottom: none; margin-right: 2px; }
-        QTabWidget#ribbonTabs QTabBar::tab:selected { background: #ffffff; border: 1px solid #d0d0d0; border-bottom: none; font-weight: 600; }
-        QTabWidget#ribbonTabs QTabBar::tab:hover { background: #e5f1fb; }
-        QToolButton { background: transparent; color: #1e1e1e; padding: 4px 6px; border-radius: 3px; }
-        QToolButton:hover { background: #e5f1fb; }
-        QToolButton:pressed, QToolButton:checked { background: #cce4f7; }
         QTabWidget::pane { border: none; background: #fafafa; }
         QTabBar::tab { background: #f3f3f3; color: #1e1e1e; padding: 6px 14px; border: 1px solid #d0d0d0; border-bottom: none; margin-right: 2px; }
         QTabBar::tab:selected { background: #fafafa; font-weight: 600; }
@@ -56,13 +83,8 @@ inline QString lightStyle() {
         QPushButton { background: #0078d4; color: #ffffff; padding: 6px 14px; border-radius: 3px; border: none; font-weight: 500; }
         QPushButton:hover { background: #106ebe; }
         QLineEdit { background: #ffffff; color: #1e1e1e; border: 1px solid #d0d0d0; padding: 4px 6px; }
-        QLineEdit:focus { border-color: #0078d4; }
         QComboBox { background: #ffffff; color: #1e1e1e; border: 1px solid #d0d0d0; padding: 2px 6px; min-height: 22px; }
         QStatusBar { background: #f3f3f3; color: #1e1e1e; border-top: 1px solid #e0e0e0; }
-        QScrollBar:vertical { background: #f3f3f3; width: 12px; }
-        QScrollBar::handle:vertical { background: #c0c0c0; border-radius: 6px; }
-        QScrollBar:horizontal { background: #f3f3f3; height: 12px; }
-        QScrollBar::handle:horizontal { background: #c0c0c0; border-radius: 6px; }
     )";
 }
 
@@ -74,15 +96,7 @@ inline QString darkStyle() {
         QMenuBar::item:selected { background: #094771; }
         QMenu { background: #252526; color: #d4d4d4; border: 1px solid #3c3c3c; padding: 4px; }
         QMenu::item { padding: 6px 24px 6px 12px; border-radius: 3px; }
-        QMenu::item:selected { background: #094771; }
-        QMenu::separator { height: 1px; background: #3c3c3c; margin: 4px 8px; }
-        QTabWidget#ribbonTabs::pane { background: #2d2d30; border: none; border-bottom: 1px solid #3c3c3c; }
-        QTabWidget#ribbonTabs QTabBar::tab { background: #252526; color: #d4d4d4; padding: 6px 14px; border: 1px solid transparent; border-bottom: none; margin-right: 2px; }
-        QTabWidget#ribbonTabs QTabBar::tab:selected { background: #1e1e1e; border: 1px solid #3c3c3c; border-bottom: none; font-weight: 600; }
-        QTabWidget#ribbonTabs QTabBar::tab:hover { background: #094771; }
-        QToolButton { background: transparent; color: #d4d4d4; padding: 4px 6px; border-radius: 3px; }
-        QToolButton:hover { background: #094771; }
-        QToolButton:pressed, QToolButton:checked { background: #0e639c; }
+        QMenu::item::selected { background: #094771; }
         QTabWidget::pane { border: none; background: #1e1e1e; }
         QTabBar::tab { background: #2d2d30; color: #d4d4d4; padding: 6px 14px; border: 1px solid #3c3c3c; border-bottom: none; margin-right: 2px; }
         QTabBar::tab:selected { background: #1e1e1e; font-weight: 600; }
@@ -95,13 +109,8 @@ inline QString darkStyle() {
         QPushButton { background: #0078d4; color: #ffffff; padding: 6px 14px; border-radius: 3px; border: none; font-weight: 500; }
         QPushButton:hover { background: #106ebe; }
         QLineEdit { background: #252526; color: #d4d4d4; border: 1px solid #3c3c3c; padding: 4px 6px; }
-        QLineEdit:focus { border-color: #0078d4; }
         QComboBox { background: #252526; color: #d4d4d4; border: 1px solid #3c3c3c; padding: 2px 6px; min-height: 22px; }
         QStatusBar { background: #2d2d30; color: #d4d4d4; border-top: 1px solid #3c3c3c; }
-        QScrollBar:vertical { background: #1e1e1e; width: 12px; }
-        QScrollBar::handle:vertical { background: #3c3c3c; border-radius: 6px; }
-        QScrollBar:horizontal { background: #1e1e1e; height: 12px; }
-        QScrollBar::handle:horizontal { background: #3c3c3c; border-radius: 6px; }
     )";
 }
 

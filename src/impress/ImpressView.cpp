@@ -9,27 +9,44 @@
 
 ImpressView::ImpressView(ImpressDocument* doc, QWidget* parent)
     : QWidget(parent), m_doc(doc) {
+    auto* mainLay = new QHBoxLayout(this);
+    mainLay->setContentsMargins(0, 0, 0, 0);
+    mainLay->setSpacing(0);
+
     auto* left = new QVBoxLayout;
-    auto* header = new QLabel("Слайды", this);
-    left->addWidget(header);
+    left->setContentsMargins(8, 8, 8, 8);
+    left->addWidget(new QLabel("Слайды", this));
 
     m_list = new QListWidget(this);
     left->addWidget(m_list, 1);
 
     auto* btnRow = new QHBoxLayout;
-    auto* btnAdd = new QPushButton("+", this);
-    auto* btnDel = new QPushButton("-", this);
+    auto* btnAdd = new QPushButton("+ Слайд", this);
+    auto* btnDel = new QPushButton("- Удалить", this);
     btnRow->addWidget(btnAdd);
     btnRow->addWidget(btnDel);
     left->addLayout(btnRow);
 
+    auto* leftW = new QWidget(this);
+    leftW->setLayout(left);
+    leftW->setFixedWidth(220);
+    mainLay->addWidget(leftW);
+
+    auto* right = new QVBoxLayout;
+    right->setContentsMargins(8, 8, 8, 8);
+    right->setSpacing(8);
+
     m_edit = new QTextEdit(this);
     m_edit->setPlaceholderText("Текст слайда...");
+    right->addWidget(m_edit, 3);
 
-    auto* lay = new QHBoxLayout(this);
-    lay->setContentsMargins(0, 0, 0, 0);
-    lay->addLayout(left, 1);
-    lay->addWidget(m_edit, 3);
+    right->addWidget(new QLabel("Заметки к слайду", this));
+    m_notes = new QTextEdit(this);
+    m_notes->setPlaceholderText("Заметки...");
+    m_notes->setMaximumHeight(120);
+    right->addWidget(m_notes, 1);
+
+    mainLay->addLayout(right, 1);
 
     m_loading = true;
     for (int i = 0; i < doc->slides.size(); ++i)
@@ -42,10 +59,8 @@ ImpressView::ImpressView(ImpressDocument* doc, QWidget* parent)
     }
     m_list->setCurrentRow(0);
 
-    connect(m_list, &QListWidget::currentRowChanged,
-            this, &ImpressView::onSlideSelected);
-    connect(m_edit, &QTextEdit::textChanged,
-            this, &ImpressView::onTextChanged);
+    connect(m_list, &QListWidget::currentRowChanged, this, &ImpressView::onSlideSelected);
+    connect(m_edit, &QTextEdit::textChanged, this, &ImpressView::onTextChanged);
     connect(btnAdd, &QPushButton::clicked, this, &ImpressView::addSlide);
     connect(btnDel, &QPushButton::clicked, this, &ImpressView::removeSlide);
 }

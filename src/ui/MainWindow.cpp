@@ -12,7 +12,13 @@
 #include "impress/ImpressDocument.hpp"
 #include "impress/ImpressView.hpp"
 #include "modules/ModuleDocument.hpp"
-#include "modules/ModuleView.hpp"
+#include "modules/CalendarView.hpp"
+#include "modules/NoteView.hpp"
+#include "modules/ServerView.hpp"
+#include "modules/FormsView.hpp"
+#include "modules/PlannerView.hpp"
+#include "modules/LoopView.hpp"
+#include "modules/ListsView.hpp"
 #include "mail/MailView.hpp"
 #include <QFileDialog>
 #include <QVBoxLayout>
@@ -26,6 +32,7 @@
 #include <QSettings>
 #include <QTextEdit>
 #include <QIcon>
+#include <QPushButton>
 
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     setWindowTitle(T("app.title"));
@@ -102,6 +109,8 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(m_tabs, &QTabWidget::tabCloseRequested, this, [this](int i){
         auto* w = m_tabs->widget(i);
         if (w == m_start) return;
+        auto* doc = docFor(w);
+        if (doc && !confirmClose(doc)) return;
         m_viewToDoc.remove(w);
         m_tabs->removeTab(i);
         w->deleteLater();
@@ -110,11 +119,27 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     });
 }
 
+bool MainWindow::confirmClose(Document* doc) {
+    if (!doc || !doc->isModified()) return true;
+    const auto r = QMessageBox::warning(this, T("dialog.unsavedTitle"),
+        T("dialog.unsavedText"),
+        QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel);
+    if (r == QMessageBox::Cancel) return false;
+    if (r == QMessageBox::Save) {
+        if (doc->filePath().isEmpty()) {
+            onSaveAs();
+        } else {
+            doc->save(doc->filePath());
+        }
+        return !doc->isModified();
+    }
+    return true;
+}
+
 QWidget* MainWindow::viewFor(Document* doc) {
     if (auto* w = qobject_cast<WriterDocument*>(doc))  return new WriterView(w);
     if (auto* c = qobject_cast<CalcDocument*>(doc))    return new CalcView(c);
     if (auto* i = qobject_cast<ImpressDocument*>(doc)) return new ImpressView(i);
-    if (auto* m = qobject_cast<ModuleDocument*>(doc))  return new ModuleView(m);
     return nullptr;
 }
 
@@ -163,7 +188,31 @@ void MainWindow::newPresentation() {
 
 void MainWindow::openModule(const QString& kind, const QString& title) {
     auto* d = new ModuleDocument(kind);
-    addTab(new ModuleView(d), d, title);
+    QWidget* view = nullptr;
+    if (kind == "calendar")   view = new CalendarView(d);
+    else if (kind == "note")  view = new NoteView(d);
+    else if (kind == "server")view = new ServerView(d);
+    else if (kind == "forms") view = new FormsView(d);
+    else if (kind == "planner")view = new PlannerView(d);
+    else if (kind == "loop")  view = new LoopView(d);
+    else if (kind == "lists") view = new ListsView(d);
+    else view = new NoteView(d);
+
+    auto* exitBtn = new QPushButton(QString::fromUtf8("Выход"), view);
+    exitBtn->setStyleSheet(
+        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; "
+        "border-radius: 3px; border: none; font-weight: 600; }"
+        "QPushButton:hover { background: #e74c3c; }");
+    connect(exitBtn, &QPushButton::clicked, this, [this, view](){
+        int idx = m_tabs->indexOf(view);
+        if (idx >= 0) emit m_tabs->tabCloseRequested(idx);
+    });
+    exitBtn->setParent(view);
+    exitBtn->move(10, 10);
+    exitBtn->show();
+    exitBtn->raise();
+
+    addTab(view, d, title);
 }
 
 void MainWindow::newCalendar()    { openModule("calendar",    "Calendar"); }
@@ -176,6 +225,20 @@ void MainWindow::newLists()       { openModule("lists",       "Lists"); }
 
 void MainWindow::newMail() {
     auto* view = new MailView(this);
+    auto* exitBtn = new QPushButton(QString::fromUtf8("Выход"), view);
+    exitBtn->setStyleSheet(
+        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; "
+        "border-radius: 3px; border: none; font-weight: 600; }"
+        "QPushButton:hover { background: #e74c3c; }");
+    connect(exitBtn, &QPushButton::clicked, this, [this, view](){
+        int idx = m_tabs->indexOf(view);
+        if (idx >= 0) m_tabs->removeTab(idx);
+        view->deleteLater();
+    });
+    exitBtn->setParent(view);
+    exitBtn->move(10, 10);
+    exitBtn->show();
+    exitBtn->raise();
     m_tabs->addTab(view, "Mail");
     m_tabs->setCurrentWidget(view);
 }

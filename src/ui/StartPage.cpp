@@ -32,7 +32,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     root->setContentsMargins(0, 0, 0, 0);
     root->setSpacing(0);
 
-    // левая навигация без эмодзи
+    // левая навигация без эмодзи и без дублирования о программе
     auto* nav = new QListWidget(this);
     nav->setFixedWidth(220);
     nav->setFrameShape(QFrame::NoFrame);
@@ -41,7 +41,6 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     nav->addItem(T("start.nav.open"));
     nav->addItem(T("start.nav.recent"));
     nav->addItem(T("start.nav.settings"));
-    nav->addItem(T("dialog.about"));
     root->addWidget(nav);
 
     m_contentStack = new QStackedWidget(this);
@@ -64,13 +63,20 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     auto* cardsRow = new QHBoxLayout;
     cardsRow->setSpacing(16);
 
-    auto createCard = [homePage](const QString& name, const QString& desc,
-                                 std::function<void()> onClick) {
+    const bool dark = effectiveDark();
+    const QString cardStyle = dark
+        ? "QFrame { background: #2d2d30; border: 1px solid #3c3c3c; border-radius: 8px; }"
+          "QFrame:hover { border-color: #0078d4; background: #333337; }"
+        : "QFrame { background: #ffffff; border: 1px solid #d0d0d0; border-radius: 8px; }"
+          "QFrame:hover { border-color: #0078d4; background: #f0f8ff; }";
+    const QString nameColor = dark ? "#d4d4d4" : "#1e1e1e";
+    const QString descColor = dark ? "#888" : "#666";
+
+    auto createCard = [homePage, cardStyle, nameColor, descColor](
+        const QString& name, const QString& desc, std::function<void()> onClick) {
         auto* card = new ClickableFrame(homePage);
         card->onClick = onClick;
-        card->setStyleSheet(
-            "QFrame { background: #2d2d30; border: 1px solid #3c3c3c; border-radius: 8px; }"
-            "QFrame:hover { border-color: #0078d4; background: #333337; }");
+        card->setStyleSheet(cardStyle);
         card->setMinimumSize(220, 140);
         card->setCursor(Qt::PointingHandCursor);
 
@@ -79,12 +85,12 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
         lay->setSpacing(8);
 
         auto* n = new QLabel(name, card);
-        n->setStyleSheet("font-size: 14pt; font-weight: bold; border: none; background: transparent;");
+        n->setStyleSheet(QString("font-size: 14pt; font-weight: bold; color: %1; border: none; background: transparent;").arg(nameColor));
         n->setAttribute(Qt::WA_TransparentForMouseEvents);
         lay->addWidget(n);
 
         auto* d = new QLabel(desc, card);
-        d->setStyleSheet("color: #888; font-size: 10pt; border: none; background: transparent;");
+        d->setStyleSheet(QString("font-size: 10pt; color: %1; border: none; background: transparent;").arg(descColor));
         d->setWordWrap(true);
         d->setAttribute(Qt::WA_TransparentForMouseEvents);
         lay->addWidget(d);
@@ -155,18 +161,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     sLay->addStretch();
     m_contentStack->addWidget(settingsPage);
 
-    // 2 о программе
-    auto* aboutPage = new QWidget;
-    auto* aLay = new QVBoxLayout(aboutPage);
-    aLay->setContentsMargins(36, 36, 36, 36);
-    auto* aboutLabel = new QLabel(T("dialog.about.text"), aboutPage);
-    aboutLabel->setWordWrap(true);
-    aboutLabel->setTextFormat(Qt::RichText);
-    aLay->addWidget(aboutLabel);
-    aLay->addStretch();
-    m_contentStack->addWidget(aboutPage);
-
-    // 3 последние
+    // 2 последние
     auto* recentPage = new QWidget;
     auto* rLay = new QVBoxLayout(recentPage);
     rLay->setContentsMargins(36, 36, 36, 36);
@@ -182,9 +177,8 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
         case 0: m_contentStack->setCurrentIndex(0); break;
         case 1: m_contentStack->setCurrentIndex(0); break;
         case 2: onOpenFileClicked(); break;
-        case 3: m_contentStack->setCurrentIndex(3); break;
+        case 3: m_contentStack->setCurrentIndex(2); break;
         case 4: m_contentStack->setCurrentIndex(1); break;
-        case 5: m_contentStack->setCurrentIndex(2); break;
         }
     });
 
@@ -206,7 +200,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
         emit openRequested(it->text());
     });
 
-    if (effectiveDark()) {
+    if (dark) {
         nav->setStyleSheet(
             "QListWidget { border: none; border-right: 1px solid #3c3c3c; background: #252526; color: #d4d4d4; }"
             "QListWidget::item { padding: 14px 16px; font-size: 11pt; }"

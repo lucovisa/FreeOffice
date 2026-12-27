@@ -17,6 +17,7 @@ private:
     ImpressDocument* m_doc;
     QListWidget* m_list;
     QTextEdit* m_edit;
+    QTextEdit* m_notes;
     int m_current = -1;
     bool m_loading = false;
 };

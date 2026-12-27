@@ -34,7 +34,14 @@ set(SOURCES
     src/ui/StartPage.cpp
     src/ui/Ribbon.cpp
     src/modules/ModuleDocument.cpp
-    src/modules/ModuleView.cpp
+    src/modules/CalendarView.cpp
+    src/modules/NoteView.cpp
+    src/modules/ServerView.cpp
+    src/modules/FormsView.cpp
+    src/modules/PlannerView.cpp
+    src/modules/LoopView.cpp
+    src/security/PasswordManager.cpp
+    src/modules/ListsView.cpp
     src/mail/MailView.cpp
 )
 

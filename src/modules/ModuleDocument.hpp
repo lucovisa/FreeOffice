@@ -4,7 +4,6 @@
 #include <QJsonDocument>
 #include <QFile>
 
-// базовый документ для модулей Calendar Note Server Forms Planner Loop Lists
 class ModuleDocument : public Document {
     Q_OBJECT
 public:

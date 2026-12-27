@@ -21,7 +21,11 @@ class CalcView : public QWidget {
     Q_OBJECT
 public:
     explicit CalcView(CalcDocument* doc, QWidget* parent = nullptr);
+private slots:
+    void mergeSelected();
+    void unmergeSelected();
 private:
     CalcDocument* m_doc;
     CalcModel* m_model;
+    QTableView* m_view;
 };
