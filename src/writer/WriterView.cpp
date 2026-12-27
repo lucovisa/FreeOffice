@@ -3,6 +3,7 @@
 #include <QTextEdit>
 #include <QVBoxLayout>
 #include <QFont>
+#include <QRegularExpression>
 
 CodeHighlighter::CodeHighlighter(QTextDocument* doc)
     : QSyntaxHighlighter(doc) {
@@ -12,7 +13,7 @@ CodeHighlighter::CodeHighlighter(QTextDocument* doc)
     const char* keywords[] = {"if","else","for","while","return","class","struct",
         "public","private","protected","void","int","float","double","bool","char",
         "true","false","nullptr","const","static","virtual","override","new","delete",
-        "namespace","using","include","define","function","let","const","var"};
+        "namespace","using","include","define","function","let","var"};
     for (const char* k : keywords)
         m_rules.append({QRegularExpression(QString("\\b%1\\b").arg(k)), kw});
 

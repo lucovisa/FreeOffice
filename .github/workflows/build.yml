@@ -12,7 +12,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # зависимости для сборки и упаковки
       - name: install deps
         run: |
           sudo apt-get update
@@ -27,33 +26,31 @@ jobs:
       - name: build
         run: cmake --build build --parallel
 
-      # собираем портативную папку: все данные строго внутри X
       - name: stage portable folder
         run: |
           STAGE=$PWD/stage/FreeOffice-linux-x86_64
-          mkdir -p $STAGE/lib $STAGE/plugins/platforms
-          mkdir -p $STAGE/plugins/imageformats $STAGE/plugins/styles
-          mkdir -p $STAGE/cache $STAGE/config $STAGE/data $STAGE/state $STAGE/tmp $STAGE/mods
-          mkdir -p $STAGE/languages
+          DATA=$STAGE/data
 
-          cp build/freeoffice $STAGE/freeoffice
-          chmod +x $STAGE/freeoffice
-          touch $STAGE/.portable
+          mkdir -p $DATA/lib $DATA/plugins/platforms
+          mkdir -p $DATA/plugins/imageformats $DATA/plugins/styles
+          mkdir -p $DATA/cache $DATA/config $DATA/state $DATA/tmp $DATA/mods
+          mkdir -p $DATA/languages
 
-          # языки
+          cp build/freeoffice $DATA/freeoffice
+          chmod +x $DATA/freeoffice
+          touch $DATA/.portable
+
           if [ -d lang ]; then
-            cp -r lang/* $STAGE/languages/ 2>/dev/null || true
+            cp -r lang/* $DATA/languages/ 2>/dev/null || true
           fi
 
-          # qt плагины
           QT_PLUGINS=$(qmake6 -query QT_INSTALL_PLUGINS)
-          cp -L $QT_PLUGINS/platforms/libqxcb.so $STAGE/plugins/platforms/ 2>/dev/null || true
-          cp -L $QT_PLUGINS/platforms/libqwayland*.so $STAGE/plugins/platforms/ 2>/dev/null || true
-          cp -L $QT_PLUGINS/imageformats/*.so $STAGE/plugins/imageformats/ 2>/dev/null || true
-          cp -L $QT_PLUGINS/styles/*.so $STAGE/plugins/styles/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/platforms/libqxcb.so $DATA/plugins/platforms/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/platforms/libqwayland*.so $DATA/plugins/platforms/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/imageformats/*.so $DATA/plugins/imageformats/ 2>/dev/null || true
+          cp -L $QT_PLUGINS/styles/*.so $DATA/plugins/styles/ 2>/dev/null || true
 
-          # зависимости бинарника и плагинов
-          find $STAGE -name '*.so' -o -name '*.so.*' -o -name 'freeoffice' | \
+          find $DATA -name '*.so' -o -name '*.so.*' -o -name 'freeoffice' | \
             xargs ldd 2>/dev/null | awk '/=>/ && !/not found/ {print $3}' | sort -u | \
             while read so; do
               base=$(basename "$so")
@@ -65,15 +62,13 @@ jobs:
                 libGL*|libEGL*|libdrm*|libgbm*|libxcb*|libX11*|libXext*|libXau*|libXdmcp*|libbsd*|libmd*|libsystemd*|libudev*|libcap*|libgcrypt*|libgpg*|liblzma*|libzstd*|libz.so.*|libwayland-*|libxkbcommon*)
                   continue ;;
               esac
-              [ -f "$STAGE/lib/$base" ] || cp -L "$so" $STAGE/lib/
+              [ -f "$DATA/lib/$base" ] || cp -L "$so" $DATA/lib/
             done
 
-          # libzip
           src=$(ldconfig -p | awk '/libzip\.so\.5 /{print $NF; exit}')
-          [ -n "$src" ] && cp -L "$src" $STAGE/lib/
+          [ -n "$src" ] && cp -L "$src" $DATA/lib/
 
-          # запускалка: все env направлены внутрь X
-          cat > $STAGE/freeoffice.sh <<'EOF'
+          cat > $DATA/freeoffice.sh <<'EOF'
           #!/bin/sh
           HERE="$(dirname "$(readlink -f "$0")")"
           export QT_PLUGIN_PATH="$HERE/plugins"
@@ -82,7 +77,7 @@ jobs:
           export FREE_OFFICE_LANG_DIR="$HERE/languages"
           export XDG_CACHE_HOME="$HERE/cache"
           export XDG_CONFIG_HOME="$HERE/config"
-          export XDG_DATA_HOME="$HERE/data"
+          export XDG_DATA_HOME="$HERE"
           export XDG_STATE_HOME="$HERE/state"
           export TMPDIR="$HERE/tmp"
           LD_LIBRARY_PATH="$HERE/lib" "$HERE/freeoffice" "$@"
@@ -101,10 +96,9 @@ jobs:
           fi
           exit $rc
           EOF
-          chmod +x $STAGE/freeoffice.sh
+          chmod +x $DATA/freeoffice.sh
 
-          # ярлык для меню приложений (иконка берется из ресурса бинарника)
-          cat > $STAGE/freeoffice.desktop <<'EOF'
+          cat > $DATA/freeoffice.desktop <<'EOF'
           [Desktop Entry]
           Type=Application
           Name=FreeOffice
@@ -114,10 +108,9 @@ jobs:
           Terminal=false
           Categories=Office;
           EOF
-          chmod +x $STAGE/freeoffice.desktop
+          chmod +x $DATA/freeoffice.desktop
 
-          # пример .env без секретов
-          cat > $STAGE/.env <<'EOF'
+          cat > $DATA/.env <<'EOF'
           # FreeOffice portable settings
           # SMTP_HOST=smtp.gmail.com
           # SMTP_PORT=465
@@ -131,54 +124,41 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: FreeOffice
-          path: stage/FreeOffice-linux-x86_64
+          path: stage/FreeOffice-linux-x86_64/data
           if-no-files-found: error
 
   android:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-
-      - name: setup java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
       - name: setup android ndk
         run: |
           SDKMANAGER=$(find $ANDROID_SDK_ROOT -name sdkmanager 2>/dev/null | head -1)
-          echo "sdkmanager: $SDKMANAGER"
           yes | "$SDKMANAGER" --licenses >/dev/null 2>&1 || true
-          yes | "$SDKMANAGER" --install \
-            "ndk;26.3.11579264" \
-            "platforms;android-34" \
-            "build-tools;34.0.0"
+          yes | "$SDKMANAGER" --install "ndk;26.3.11579264" "platforms;android-34" "build-tools;34.0.0"
           echo "ANDROID_NDK_ROOT=$ANDROID_SDK_ROOT/ndk/26.3.11579264" >> $GITHUB_ENV
-
       - name: generate android icons
         run: |
           sudo apt-get install -y librsvg2-bin
           for size in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
-            dpi=${size%%:*}
-            px=${size##*:}
+            dpi=${size%%:*}; px=${size##*:}
             mkdir -p android/res/mipmap-$dpi
             rsvg-convert -w $px -h $px icon.svg -o android/res/mipmap-$dpi/ic_launcher.png
             rsvg-convert -w $px -h $px icon.svg -o android/res/mipmap-$dpi/ic_launcher_round.png
           done
-
-      - name: setup qt android
-        uses: jurplel/install-qt-action@v4
+      - uses: jurplel/install-qt-action@v4
         with:
           version: '6.7.2'
           host: 'linux'
           target: 'android'
           arch: 'android_arm64_v8a'
           cache: true
-
       - name: install deps
         run: sudo apt-get install -y ninja-build libzip-dev libssl-dev
-
       - name: configure
         run: |
           cmake -B build-android -G Ninja \
@@ -187,13 +167,10 @@ jobs:
             -DANDROID_PLATFORM=android-34 \
             -DQT_HOST_PATH=${{ env.QT_ROOT_DIR }}/../gcc_64 \
             -DCMAKE_BUILD_TYPE=Release
-
       - name: build
         run: cmake --build build-android --parallel
-
       - name: package apk
         run: cmake --build build-android --target apk
-
       - name: upload
         uses: actions/upload-artifact@v4
         with:

@@ -2,6 +2,7 @@
 #include "StartPage.hpp"
 #include "Ribbon.hpp"
 #include "ui/theme.hpp"
+#include "ui/NotificationPopup.hpp"
 #include "core/i18n.hpp"
 #include "core/Document.hpp"
 #include "core/DocumentManager.hpp"
@@ -28,7 +29,6 @@
 #include <QTabBar>
 #include <QFileInfo>
 #include <QMessageBox>
-#include <QStatusBar>
 #include <QApplication>
 #include <QSettings>
 #include <QTextEdit>
@@ -49,41 +49,30 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     fileMenu->addSeparator();
     fileMenu->addAction(T("file.exit"),   QKeySequence("Ctrl+Q"),       this, &QWidget::close);
 
-    auto* appsMenu = menuBar()->addMenu("Apps");
-    appsMenu->addAction("Calendar",     this, &MainWindow::newCalendar);
-    appsMenu->addAction("Note",         this, &MainWindow::newNote);
-    appsMenu->addAction("Server",       this, &MainWindow::newServer);
-    appsMenu->addAction("Forms",        this, &MainWindow::newForms);
-    appsMenu->addAction("Planner",      this, &MainWindow::newPlanner);
-    appsMenu->addAction("Loop",         this, &MainWindow::newLoop);
-    appsMenu->addAction("Lists",        this, &MainWindow::newLists);
-    appsMenu->addSeparator();
-    appsMenu->addAction("Mail",             this, &MainWindow::newMail);
-    appsMenu->addAction("Password Manager", this, &MainWindow::newPasswordManager);
-
     auto* helpMenu = menuBar()->addMenu(T("menu.help"));
     helpMenu->addAction(T("dialog.about"), this, &MainWindow::onAbout);
 
-    auto* central = new QWidget(this);
-    auto* lay = new QVBoxLayout(central);
-    lay->setContentsMargins(0, 0, 0, 0);
-    lay->setSpacing(0);
+    m_root = new QStackedWidget(this);
+    setCentralWidget(m_root);
 
-    m_ribbon = new Ribbon(central);
-    lay->addWidget(m_ribbon);
-    m_ribbon->hide();
-
-    m_start = new StartPage(central);
-    m_tabs  = new QTabWidget(central);
+    m_start = new StartPage(this);
+    m_tabs  = new QTabWidget(this);
     m_tabs->setTabsClosable(true);
     m_tabs->setDocumentMode(true);
-    m_tabs->addTab(m_start, T("start.title"));
-    m_tabs->tabBar()->setTabButton(0, QTabBar::RightSide, nullptr);
-    m_tabs->tabBar()->setTabButton(0, QTabBar::LeftSide, nullptr);
-    lay->addWidget(m_tabs, 1);
 
-    setCentralWidget(central);
-    statusBar()->showMessage(T("status.ready"));
+    m_ribbon = new Ribbon(this);
+    m_ribbon->hide();
+
+    auto* docPage = new QWidget(this);
+    auto* docLay = new QVBoxLayout(docPage);
+    docLay->setContentsMargins(0, 0, 0, 0);
+    docLay->setSpacing(0);
+    docLay->addWidget(m_ribbon);
+    docLay->addWidget(m_tabs, 1);
+
+    m_root->addWidget(m_start);
+    m_root->addWidget(docPage);
+    m_root->setCurrentWidget(m_start);
 
     connect(m_ribbon, &Ribbon::newClicked,  this, &MainWindow::newDocument);
     connect(m_ribbon, &Ribbon::openClicked, this, &MainWindow::onOpen);
@@ -93,38 +82,45 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     connect(m_start, &StartPage::newDocumentRequested,    this, &MainWindow::newDocument);
     connect(m_start, &StartPage::newSpreadsheetRequested, this, &MainWindow::newSpreadsheet);
     connect(m_start, &StartPage::newPresentationRequested,this, &MainWindow::newPresentation);
+    connect(m_start, &StartPage::newCalendarRequested,    this, &MainWindow::newCalendar);
+    connect(m_start, &StartPage::newNoteRequested,        this, &MainWindow::newNote);
+    connect(m_start, &StartPage::newServerRequested,      this, &MainWindow::newServer);
+    connect(m_start, &StartPage::newFormsRequested,       this, &MainWindow::newForms);
+    connect(m_start, &StartPage::newPlannerRequested,     this, &MainWindow::newPlanner);
+    connect(m_start, &StartPage::newLoopRequested,        this, &MainWindow::newLoop);
+    connect(m_start, &StartPage::newListsRequested,       this, &MainWindow::newLists);
+    connect(m_start, &StartPage::newMailRequested,        this, &MainWindow::newMail);
+    connect(m_start, &StartPage::newPasswordManagerRequested, this, &MainWindow::newPasswordManager);
     connect(m_start, &StartPage::openRequested,           this, &MainWindow::openFile);
     connect(m_start, &StartPage::themeChanged,            this, &MainWindow::onThemeChanged);
     connect(m_start, &StartPage::languageChanged,         this, &MainWindow::onLanguageChanged);
-    connect(m_start, &StartPage::aboutRequested,          this, &MainWindow::onAbout);
 
     connect(m_tabs, &QTabWidget::currentChanged, this, [this](int){
         updateTabBarVisibility();
         auto* w = m_tabs->currentWidget();
-        if (w == m_start) { m_ribbon->setContext(""); return; }
+        if (!w) { m_ribbon->setContext(""); return; }
         auto* doc = docFor(w);
         if (doc) m_ribbon->setContext(doc->type());
     });
 
     connect(m_tabs, &QTabWidget::tabCloseRequested, this, [this](int i){
         auto* w = m_tabs->widget(i);
-        if (w == m_start) return;
         auto* doc = docFor(w);
         if (doc && !confirmClose(doc)) return;
         m_viewToDoc.remove(w);
         m_tabs->removeTab(i);
         w->deleteLater();
-        updateTabBarVisibility();
-        if (m_tabs->currentWidget() == m_start)
+        if (m_tabs->count() == 0) {
             m_ribbon->setContext("");
+            m_root->setCurrentWidget(m_start);
+        }
+        updateTabBarVisibility();
     });
-
-    updateTabBarVisibility();
 }
 
 void MainWindow::updateTabBarVisibility() {
-    const bool onStart = (m_tabs->currentWidget() == m_start);
-    m_tabs->tabBar()->setVisible(!onStart);
+    const bool onlyOne = (m_tabs->count() <= 1);
+    m_tabs->tabBar()->setVisible(!onlyOne);
 }
 
 bool MainWindow::confirmClose(Document* doc) {
@@ -152,6 +148,7 @@ void MainWindow::addTab(QWidget* view, Document* doc, const QString& title) {
     m_viewToDoc.insert(view, doc);
     m_tabs->addTab(view, title);
     m_tabs->setCurrentWidget(view);
+    m_root->setCurrentIndex(1);
     connect(doc, &Document::modifiedChanged, this, [this, view](bool mod){
         int idx = m_tabs->indexOf(view);
         if (idx < 0) return;
@@ -170,13 +167,12 @@ Document* MainWindow::docFor(QWidget* view) {
 void MainWindow::openFile(const QString& path) {
     auto* doc = DocumentManager::instance().open(path);
     if (!doc) {
-        QMessageBox::warning(this, T("dialog.error"), T("dialog.cannotOpen") + " " + path);
+        new NotificationPopup(T("dialog.cannotOpen") + " " + path, this);
         return;
     }
     auto* view = viewFor(doc);
     if (!view) return;
     addTab(view, doc, QFileInfo(path).fileName());
-    statusBar()->showMessage(T("status.saved") + ": " + path, 3000);
 }
 
 void MainWindow::newDocument() {
@@ -202,29 +198,30 @@ void MainWindow::openModule(const QString& kind, const QString& title) {
     else if (kind == "planner")view = new PlannerView(d);
     else if (kind == "loop")  view = new LoopView(d);
     else if (kind == "lists") view = new ListsView(d);
-    else view = new NoteView(d);
     addTab(view, d, title);
 }
 
-void MainWindow::newCalendar()    { openModule("calendar",    "Calendar"); }
-void MainWindow::newNote()        { openModule("note",        "Note"); }
-void MainWindow::newServer()      { openModule("server",      "Server"); }
-void MainWindow::newForms()       { openModule("forms",       "Forms"); }
-void MainWindow::newPlanner()     { openModule("planner",     "Planner"); }
-void MainWindow::newLoop()        { openModule("loop",        "Loop"); }
-void MainWindow::newLists()       { openModule("lists",       "Lists"); }
+void MainWindow::newCalendar()    { openModule("calendar",    T("module.calendar")); }
+void MainWindow::newNote()        { openModule("note",        T("module.note")); }
+void MainWindow::newServer()      { openModule("server",      T("module.server")); }
+void MainWindow::newForms()       { openModule("forms",       T("module.forms")); }
+void MainWindow::newPlanner()     { openModule("planner",     T("module.planner")); }
+void MainWindow::newLoop()        { openModule("loop",        T("module.loop")); }
+void MainWindow::newLists()       { openModule("lists",       T("module.lists")); }
 
 void MainWindow::newMail() {
     auto* view = new MailView(this);
-    m_tabs->addTab(view, "Mail");
+    m_tabs->addTab(view, T("module.mail"));
     m_tabs->setCurrentWidget(view);
+    m_root->setCurrentIndex(1);
     updateTabBarVisibility();
 }
 
 void MainWindow::newPasswordManager() {
     auto* view = new PasswordManager(this);
-    m_tabs->addTab(view, "Password Manager");
+    m_tabs->addTab(view, T("module.passwords"));
     m_tabs->setCurrentWidget(view);
+    m_root->setCurrentIndex(1);
     updateTabBarVisibility();
 }
 
@@ -236,19 +233,17 @@ void MainWindow::onOpen() {
 
 void MainWindow::onSave() {
     auto* w = m_tabs->currentWidget();
-    if (!w || w == m_start) return;
+    if (!w) return;
     auto* doc = docFor(w);
     if (!doc) return;
     if (doc->filePath().isEmpty()) { onSaveAs(); return; }
     if (!doc->save(doc->filePath()))
-        QMessageBox::warning(this, T("dialog.error"), T("dialog.cannotSave"));
-    else
-        statusBar()->showMessage(T("status.saved") + ": " + doc->filePath(), 3000);
+        new NotificationPopup(T("dialog.cannotSave"), this);
 }
 
 void MainWindow::onSaveAs() {
     auto* w = m_tabs->currentWidget();
-    if (!w || w == m_start) return;
+    if (!w) return;
     auto* doc = docFor(w);
     if (!doc) return;
 
@@ -263,7 +258,7 @@ void MainWindow::onSaveAs() {
     if (QFileInfo(path).suffix().isEmpty()) path += "." + suffix;
 
     if (!doc->save(path)) {
-        QMessageBox::warning(this, T("dialog.error"), T("dialog.cannotSave"));
+        new NotificationPopup(T("dialog.cannotSave"), this);
         return;
     }
     int idx = m_tabs->indexOf(w);
@@ -271,13 +266,7 @@ void MainWindow::onSaveAs() {
 }
 
 void MainWindow::onAbout() {
-    QMessageBox box(this);
-    box.setWindowTitle(T("dialog.about"));
-    box.setWindowIcon(QIcon(":/icon.svg"));
-    box.setIconPixmap(QIcon(":/icon.svg").pixmap(64, 64));
-    box.setTextFormat(Qt::RichText);
-    box.setText(T("dialog.about.text"));
-    box.exec();
+    new NotificationPopup(T("dialog.about.text"), this);
 }
 
 void MainWindow::onThemeChanged(const QString& name) {
@@ -303,6 +292,5 @@ void MainWindow::onLanguageChanged(const QString& code) {
     QSettings s("FreeOffice", "FreeOffice");
     s.setValue("ui/language", code);
     I18n::instance().setLanguage(code);
-    QMessageBox::information(this, T("app.title"),
-        "Language saved. Restart FreeOffice to apply.");
+    new NotificationPopup(T("dialog.langSaved"), this);
 }

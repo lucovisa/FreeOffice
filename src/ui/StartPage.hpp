@@ -14,9 +14,17 @@ signals:
     void newDocumentRequested();
     void newSpreadsheetRequested();
     void newPresentationRequested();
+    void newCalendarRequested();
+    void newNoteRequested();
+    void newServerRequested();
+    void newFormsRequested();
+    void newPlannerRequested();
+    void newLoopRequested();
+    void newListsRequested();
+    void newMailRequested();
+    void newPasswordManagerRequested();
     void themeChanged(const QString& name);
     void languageChanged(const QString& code);
-    void aboutRequested();
 
 private slots:
     void onOpenFileClicked();
@@ -24,7 +32,6 @@ private slots:
 private:
     QListWidget* m_recent = nullptr;
     QStackedWidget* m_contentStack = nullptr;
-    QListWidget* m_fullRecent = nullptr;
     QComboBox* m_langCombo = nullptr;
     QComboBox* m_themeCombo = nullptr;
 };

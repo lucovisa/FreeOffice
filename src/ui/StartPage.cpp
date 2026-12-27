@@ -2,10 +2,12 @@
 #include "core/i18n.hpp"
 #include "ui/theme.hpp"
 #include "core/PortableEnv.hpp"
+#include "ui/NotificationPopup.hpp"
 #include <QListWidget>
 #include <QPushButton>
 #include <QVBoxLayout>
 #include <QHBoxLayout>
+#include <QGridLayout>
 #include <QLabel>
 #include <QFileDialog>
 #include <QFrame>
@@ -14,6 +16,7 @@
 #include <QComboBox>
 #include <QLineEdit>
 #include <QFontComboBox>
+#include <QCoreApplication>
 #include <functional>
 
 namespace {
@@ -29,6 +32,39 @@ protected:
     }
 };
 
+QFrame* makeTile(const QString& name, const QString& desc,
+                 std::function<void()> onClick, QWidget* parent) {
+    auto* card = new ClickableFrame(parent);
+    card->onClick = onClick;
+    const bool dark = effectiveDark();
+    card->setStyleSheet(dark
+        ? "QFrame { background: #2d2d30; border: 1px solid #3c3c3c; border-radius: 8px; }"
+          "QFrame:hover { border-color: #0078d4; background: #333337; }"
+        : "QFrame { background: #ffffff; border: 1px solid #d0d0d0; border-radius: 8px; }"
+          "QFrame:hover { border-color: #0078d4; background: #f0f8ff; }");
+    card->setMinimumSize(180, 100);
+    card->setCursor(Qt::PointingHandCursor);
+
+    auto* lay = new QVBoxLayout(card);
+    lay->setContentsMargins(12, 12, 12, 12);
+    lay->setSpacing(4);
+
+    auto* n = new QLabel(name, card);
+    n->setStyleSheet(QString("font-size: 12pt; font-weight: bold; color: %1; border: none; background: transparent;")
+                         .arg(dark ? "#d4d4d4" : "#1e1e1e"));
+    n->setAttribute(Qt::WA_TransparentForMouseEvents);
+    lay->addWidget(n);
+
+    auto* d = new QLabel(desc, card);
+    d->setStyleSheet(QString("font-size: 9pt; color: %1; border: none; background: transparent;")
+                         .arg(dark ? "#888" : "#666"));
+    d->setWordWrap(true);
+    d->setAttribute(Qt::WA_TransparentForMouseEvents);
+    lay->addWidget(d);
+
+    return card;
+}
+
 }
 
 StartPage::StartPage(QWidget* parent) : QWidget(parent) {
@@ -37,88 +73,52 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     root->setSpacing(0);
 
     auto* nav = new QListWidget(this);
-    nav->setFixedWidth(220);
+    nav->setFixedWidth(200);
     nav->setFrameShape(QFrame::NoFrame);
     nav->addItem(T("start.nav.home"));
-    nav->addItem(T("start.nav.new"));
-    nav->addItem(T("start.nav.open"));
-    nav->addItem(T("start.nav.recent"));
     nav->addItem(T("start.nav.settings"));
     root->addWidget(nav);
 
     m_contentStack = new QStackedWidget(this);
     root->addWidget(m_contentStack, 1);
 
+    // Главная
     auto* homePage = new QWidget;
     auto* hLay = new QVBoxLayout(homePage);
-    hLay->setContentsMargins(36, 36, 36, 36);
-    hLay->setSpacing(20);
+    hLay->setContentsMargins(24, 24, 24, 24);
+    hLay->setSpacing(16);
 
     auto* title = new QLabel(T("start.title"), homePage);
-    title->setStyleSheet("font-size: 26pt; font-weight: bold;");
+    title->setStyleSheet("font-size: 24pt; font-weight: bold;");
     hLay->addWidget(title);
 
-    auto* sub = new QLabel(T("start.subtitle"), homePage);
-    sub->setStyleSheet("color: #888; font-size: 11pt;");
-    hLay->addWidget(sub);
+    auto* grid = new QGridLayout;
+    grid->setSpacing(12);
 
-    auto* cardsRow = new QHBoxLayout;
-    cardsRow->setSpacing(16);
-
-    const bool dark = effectiveDark();
-    const QString cardStyle = dark
-        ? "QFrame { background: #2d2d30; border: 1px solid #3c3c3c; border-radius: 8px; }"
-          "QFrame:hover { border-color: #0078d4; background: #333337; }"
-        : "QFrame { background: #ffffff; border: 1px solid #d0d0d0; border-radius: 8px; }"
-          "QFrame:hover { border-color: #0078d4; background: #f0f8ff; }";
-    const QString nameColor = dark ? "#d4d4d4" : "#1e1e1e";
-    const QString descColor = dark ? "#888" : "#666";
-
-    auto createCard = [homePage, cardStyle, nameColor, descColor](
-        const QString& name, const QString& desc, std::function<void()> onClick) {
-        auto* card = new ClickableFrame(homePage);
-        card->onClick = onClick;
-        card->setStyleSheet(cardStyle);
-        card->setMinimumSize(220, 140);
-        card->setCursor(Qt::PointingHandCursor);
-
-        auto* lay = new QVBoxLayout(card);
-        lay->setContentsMargins(18, 18, 18, 18);
-        lay->setSpacing(8);
-
-        auto* n = new QLabel(name, card);
-        n->setStyleSheet(QString("font-size: 14pt; font-weight: bold; color: %1; border: none; background: transparent;").arg(nameColor));
-        n->setAttribute(Qt::WA_TransparentForMouseEvents);
-        lay->addWidget(n);
-
-        auto* d = new QLabel(desc, card);
-        d->setStyleSheet(QString("font-size: 10pt; color: %1; border: none; background: transparent;").arg(descColor));
-        d->setWordWrap(true);
-        d->setAttribute(Qt::WA_TransparentForMouseEvents);
-        lay->addWidget(d);
-
-        return card;
+    auto add = [&](int r, int c, const QString& name, const QString& desc, std::function<void()> fn) {
+        grid->addWidget(makeTile(name, desc, fn, homePage), r, c);
     };
 
-    auto* cardDoc = createCard(T("start.doc"), T("start.doc.desc"),
-        [this]{ emit newDocumentRequested(); });
-    auto* cardSheet = createCard(T("start.sheet"), T("start.sheet.desc"),
-        [this]{ emit newSpreadsheetRequested(); });
-    auto* cardPres = createCard(T("start.pres"), T("start.pres.desc"),
-        [this]{ emit newPresentationRequested(); });
+    add(0, 0, T("start.doc"),   T("start.doc.desc"),   [this]{ emit newDocumentRequested(); });
+    add(0, 1, T("start.sheet"), T("start.sheet.desc"), [this]{ emit newSpreadsheetRequested(); });
+    add(0, 2, T("start.pres"),  T("start.pres.desc"),  [this]{ emit newPresentationRequested(); });
 
-    cardsRow->addWidget(cardDoc);
-    cardsRow->addWidget(cardSheet);
-    cardsRow->addWidget(cardPres);
-    hLay->addLayout(cardsRow);
+    add(1, 0, T("start.calendar"), T("start.calendar.desc"), [this]{ emit newCalendarRequested(); });
+    add(1, 1, T("start.note"),     T("start.note.desc"),     [this]{ emit newNoteRequested(); });
+    add(1, 2, T("start.server"),   T("start.server.desc"),   [this]{ emit newServerRequested(); });
 
-    auto* openBtn = new QPushButton(T("file.open"), homePage);
-    openBtn->setMinimumHeight(40);
-    openBtn->setMaximumWidth(200);
-    hLay->addWidget(openBtn);
+    add(2, 0, T("start.forms"),   T("start.forms.desc"),   [this]{ emit newFormsRequested(); });
+    add(2, 1, T("start.planner"), T("start.planner.desc"), [this]{ emit newPlannerRequested(); });
+    add(2, 2, T("start.loop"),    T("start.loop.desc"),    [this]{ emit newLoopRequested(); });
+
+    add(3, 0, T("start.lists"),     T("start.lists.desc"),     [this]{ emit newListsRequested(); });
+    add(3, 1, T("start.mail"),      T("start.mail.desc"),      [this]{ emit newMailRequested(); });
+    add(3, 2, T("start.passwords"), T("start.passwords.desc"), [this]{ emit newPasswordManagerRequested(); });
+
+    hLay->addLayout(grid);
 
     auto* recentTitle = new QLabel(T("start.recent"), homePage);
-    recentTitle->setStyleSheet("font-weight: bold; font-size: 12pt; margin-top: 8px;");
+    recentTitle->setStyleSheet("font-weight: bold; font-size: 12pt;");
     hLay->addWidget(recentTitle);
 
     m_recent = new QListWidget(homePage);
@@ -126,7 +126,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
 
     m_contentStack->addWidget(homePage);
 
-    // настройки
+    // Настройки
     auto* settingsPage = new QWidget;
     auto* sLay = new QVBoxLayout(settingsPage);
     sLay->setContentsMargins(36, 36, 36, 36);
@@ -142,12 +142,8 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     m_themeCombo->addItem(T("view.theme.auto"), "auto");
     m_themeCombo->addItem(T("view.theme.light"), "light");
     m_themeCombo->addItem(T("view.theme.dark"), "dark");
-
-    // пользовательские темы из themes/
-    const QString appDir = QCoreApplication::applicationDirPath();
-    for (const QString& name : availableCustomThemes(appDir))
+    for (const QString& name : availableCustomThemes(QCoreApplication::applicationDirPath()))
         m_themeCombo->addItem(name, name);
-
     QSettings st("FreeOffice", "FreeOffice");
     int themeIdx = m_themeCombo->findData(st.value("ui/theme", "auto").toString());
     if (themeIdx >= 0) m_themeCombo->setCurrentIndex(themeIdx);
@@ -158,7 +154,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     auto* langRow = new QHBoxLayout;
     langRow->addWidget(new QLabel(T("view.language") + ":"));
     m_langCombo = new QComboBox(settingsPage);
-    m_langCombo->addItem("Auto", "auto");
+    m_langCombo->addItem(T("view.language.auto"), "auto");
     for (const QString& code : I18n::instance().languages())
         m_langCombo->addItem(I18n::instance().langName(code), code);
     int langIdx = m_langCombo->findData(st.value("ui/language", "auto").toString());
@@ -168,41 +164,37 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     sLay->addLayout(langRow);
 
     auto* fontRow = new QHBoxLayout;
-    fontRow->addWidget(new QLabel("Шрифт по умолчанию:"));
+    fontRow->addWidget(new QLabel(T("settings.font")));
     auto* fontCombo = new QFontComboBox(settingsPage);
     fontCombo->setCurrentFont(QFont(st.value("ui/fontFamily", "Noto Sans").toString()));
     fontRow->addWidget(fontCombo);
     fontRow->addStretch();
     sLay->addLayout(fontRow);
 
-    auto* envLabel = new QLabel("Портативный .env: " + PortableEnv::instance().path(), settingsPage);
+    auto* autolockRow = new QHBoxLayout;
+    autolockRow->addWidget(new QLabel(T("settings.autolock")));
+    auto* autolockEdit = new QLineEdit(st.value("security/autoLockMin", 5).toString(), settingsPage);
+    autolockRow->addWidget(autolockEdit);
+    autolockRow->addStretch();
+    sLay->addLayout(autolockRow);
+
+    auto* envLabel = new QLabel(T("settings.env") + " " + PortableEnv::instance().path(), settingsPage);
     envLabel->setStyleSheet("color: #888;");
     sLay->addWidget(envLabel);
 
     sLay->addStretch();
+
+    auto* aboutRow = new QHBoxLayout;
+    auto* aboutBtn = new QPushButton(T("dialog.about"), settingsPage);
+    aboutRow->addWidget(aboutBtn);
+    aboutRow->addStretch();
+    sLay->addLayout(aboutRow);
+
     m_contentStack->addWidget(settingsPage);
 
-    auto* recentPage = new QWidget;
-    auto* rLay = new QVBoxLayout(recentPage);
-    rLay->setContentsMargins(36, 36, 36, 36);
-    auto* rTitle = new QLabel(T("start.recent"), recentPage);
-    rTitle->setStyleSheet("font-size: 20pt; font-weight: bold;");
-    rLay->addWidget(rTitle);
-    m_fullRecent = new QListWidget(recentPage);
-    rLay->addWidget(m_fullRecent, 1);
-    m_contentStack->addWidget(recentPage);
-
     connect(nav, &QListWidget::currentRowChanged, this, [this](int row){
-        switch (row) {
-        case 0: m_contentStack->setCurrentIndex(0); break;
-        case 1: m_contentStack->setCurrentIndex(0); break;
-        case 2: onOpenFileClicked(); break;
-        case 3: m_contentStack->setCurrentIndex(2); break;
-        case 4: m_contentStack->setCurrentIndex(1); break;
-        }
+        m_contentStack->setCurrentIndex(row == 0 ? 0 : 1);
     });
-
-    connect(openBtn, &QPushButton::clicked, this, &StartPage::onOpenFileClicked);
 
     connect(m_themeCombo, QOverload<int>::of(&QComboBox::currentIndexChanged), this, [this](int){
         emit themeChanged(m_themeCombo->currentData().toString());
@@ -214,24 +206,17 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
         QSettings s("FreeOffice", "FreeOffice");
         s.setValue("ui/fontFamily", f.family());
     });
+    connect(autolockEdit, &QLineEdit::textChanged, this, [](const QString& t){
+        QSettings s("FreeOffice", "FreeOffice");
+        s.setValue("security/autoLockMin", t.toInt());
+    });
+    connect(aboutBtn, &QPushButton::clicked, this, [this](){
+        new NotificationPopup(T("dialog.about.text"), this);
+    });
+
     connect(m_recent, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* it){
         emit openRequested(it->text());
     });
-    connect(m_fullRecent, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* it){
-        emit openRequested(it->text());
-    });
-
-    if (dark) {
-        nav->setStyleSheet(
-            "QListWidget { border: none; border-right: 1px solid #3c3c3c; background: #252526; color: #d4d4d4; }"
-            "QListWidget::item { padding: 14px 16px; font-size: 11pt; }"
-            "QListWidget::item:selected { background: #094771; border-left: 3px solid #0078d4; color: #fff; }");
-    } else {
-        nav->setStyleSheet(
-            "QListWidget { border: none; border-right: 1px solid #e0e0e0; background: #f3f3f3; color: #1e1e1e; }"
-            "QListWidget::item { padding: 14px 16px; font-size: 11pt; }"
-            "QListWidget::item:selected { background: #cce4f7; border-left: 3px solid #0078d4; color: #1e1e1e; }");
-    }
 }
 
 void StartPage::onOpenFileClicked() {

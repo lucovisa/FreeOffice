@@ -1,6 +1,7 @@
 #pragma once
 #include <QMainWindow>
 #include <QTabWidget>
+#include <QStackedWidget>
 #include <QHash>
 class Document;
 class StartPage;
@@ -41,8 +42,9 @@ private:
     bool confirmClose(Document* doc);
     void updateTabBarVisibility();
 
-    QTabWidget* m_tabs = nullptr;
-    StartPage*  m_start = nullptr;
-    Ribbon*     m_ribbon = nullptr;
+    QStackedWidget* m_root = nullptr;
+    StartPage*      m_start = nullptr;
+    QTabWidget*     m_tabs = nullptr;
+    Ribbon*         m_ribbon = nullptr;
     QHash<QWidget*, Document*> m_viewToDoc;
 };

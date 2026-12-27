@@ -25,28 +25,30 @@ static void enablePortableMode(const QString& appDir) {
         !qEnvironmentVariableIsSet("FREE_OFFICE_PORTABLE"))
         return;
 
-    const QByteArray base = appDir.toUtf8();
+    // все подпапки строго внутри data
+    const QString data = appDir + "/data";
+    const QByteArray base = data.toUtf8();
     qputenv("XDG_CACHE_HOME",  base + "/cache");
     qputenv("XDG_CONFIG_HOME", base + "/config");
-    qputenv("XDG_DATA_HOME",   base + "/data");
+    qputenv("XDG_DATA_HOME",   base);
     qputenv("XDG_STATE_HOME",  base + "/state");
     qputenv("TMPDIR",          base + "/tmp");
 
-    for (const char* sub : {"cache", "config", "data", "state", "tmp", "mods", "languages"})
-        QDir(appDir).mkpath(sub);
+    for (const char* sub : {"cache", "config", "state", "tmp", "mods", "languages"})
+        QDir(data).mkpath(sub);
 }
 
 int main(int argc, char** argv) {
     const QString appDir = appDirFromArgv(argv[0]);
     enablePortableMode(appDir);
-    PortableEnv::instance().load(appDir);
+    PortableEnv::instance().load(appDir + "/data/.env");
 
     Application app(argc, argv);
     app.setWindowIcon(QIcon(":/icon.svg"));
     FormatRegistry::registerBuiltin();
 
-    const QString langDir = qEnvironmentVariable("FREE_OFFICE_LANG_DIR",
-                                                 PortableEnv::instance().get("LANG_DIR", appDir + "/languages"));
+    const QString langDir = qEnvironmentVariable(
+        "FREE_OFFICE_LANG_DIR", appDir + "/data/languages");
     I18n::instance().loadAll(langDir);
     applyTheme();
 
