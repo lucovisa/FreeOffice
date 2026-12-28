@@ -4,7 +4,9 @@
 #include <QTextEdit>
 #include <QPushButton>
 #include <QVBoxLayout>
+#include <QHBoxLayout>
 #include <QFormLayout>
+#include <QLabel>
 #include <QMessageBox>
 #include <QSslSocket>
 #include <QTabWidget>
