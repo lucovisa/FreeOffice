@@ -27,6 +27,8 @@ private slots:
     void onAdd();
     void onRemove();
     void onCopyPassword();
+    void onExit();
+    void onLoadEnv();
 
 private:
     void loadVault();
@@ -51,4 +53,6 @@ private:
     QLineEdit* m_name = nullptr;
     QLineEdit* m_user = nullptr;
     QLineEdit* m_pass = nullptr;
+    QPushButton* m_exitBtn = nullptr;
+    QPushButton* m_loadEnvBtn = nullptr;
 };

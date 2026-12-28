@@ -17,6 +17,9 @@
 #include <QLineEdit>
 #include <QFontComboBox>
 #include <QCoreApplication>
+#include <QCheckBox>
+#include <QProcess>
+#include <QDir>
 #include <functional>
 
 namespace {
@@ -82,7 +85,6 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     m_contentStack = new QStackedWidget(this);
     root->addWidget(m_contentStack, 1);
 
-    // Главная
     auto* homePage = new QWidget;
     auto* hLay = new QVBoxLayout(homePage);
     hLay->setContentsMargins(24, 24, 24, 24);
@@ -136,6 +138,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     sTitle->setStyleSheet("font-size: 20pt; font-weight: bold;");
     sLay->addWidget(sTitle);
 
+    // Тема
     auto* themeRow = new QHBoxLayout;
     themeRow->addWidget(new QLabel(T("view.theme") + ":"));
     m_themeCombo = new QComboBox(settingsPage);
@@ -151,6 +154,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     themeRow->addStretch();
     sLay->addLayout(themeRow);
 
+    // Язык
     auto* langRow = new QHBoxLayout;
     langRow->addWidget(new QLabel(T("view.language") + ":"));
     m_langCombo = new QComboBox(settingsPage);
@@ -163,6 +167,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     langRow->addStretch();
     sLay->addLayout(langRow);
 
+    // Шрифт
     auto* fontRow = new QHBoxLayout;
     fontRow->addWidget(new QLabel(T("settings.font")));
     auto* fontCombo = new QFontComboBox(settingsPage);
@@ -171,6 +176,7 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     fontRow->addStretch();
     sLay->addLayout(fontRow);
 
+    // Авто-блокировка
     auto* autolockRow = new QHBoxLayout;
     autolockRow->addWidget(new QLabel(T("settings.autolock")));
     auto* autolockEdit = new QLineEdit(st.value("security/autoLockMin", 5).toString(), settingsPage);
@@ -178,17 +184,47 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
     autolockRow->addStretch();
     sLay->addLayout(autolockRow);
 
+    // Версия и обновления
+    auto* versionLabel = new QLabel("Version: 0.1.0", settingsPage);
+    versionLabel->setStyleSheet("color: #888;");
+    sLay->addWidget(versionLabel);
+
+    auto* autoUpdateRow = new QHBoxLayout;
+    auto* autoUpdateCheck = new QCheckBox("Auto-update", settingsPage);
+    autoUpdateCheck->setChecked(st.value("updates/autoCheck", true).toBool());
+    autoUpdateRow->addWidget(autoUpdateCheck);
+
+    auto* updateDaysEdit = new QLineEdit(st.value("updates/days", 7).toString(), settingsPage);
+    updateDaysEdit->setMaximumWidth(60);
+    updateDaysEdit->setEnabled(autoUpdateCheck->isChecked());
+    autoUpdateRow->addWidget(new QLabel("days:"));
+    autoUpdateRow->addWidget(updateDaysEdit);
+    autoUpdateRow->addStretch();
+    sLay->addLayout(autoUpdateRow);
+
+    auto* updateBtn = new QPushButton("Check for updates", settingsPage);
+    sLay->addWidget(updateBtn);
+
+    // Автозагрузка
+    auto* autostartRow = new QHBoxLayout;
+    auto* autostartCheck = new QCheckBox("Start with system", settingsPage);
+    autostartCheck->setChecked(QFile::exists(QDir::homePath() + "/.config/autostart/freeoffice.desktop"));
+    autostartRow->addWidget(autostartCheck);
+    autostartRow->addStretch();
+    sLay->addLayout(autostartRow);
+
     auto* envLabel = new QLabel(T("settings.env") + " " + PortableEnv::instance().path(), settingsPage);
     envLabel->setStyleSheet("color: #888;");
     sLay->addWidget(envLabel);
 
     sLay->addStretch();
 
-    auto* aboutRow = new QHBoxLayout;
-    auto* aboutBtn = new QPushButton(T("dialog.about"), settingsPage);
-    aboutRow->addWidget(aboutBtn);
-    aboutRow->addStretch();
-    sLay->addLayout(aboutRow);
+    // «О программе» в самом низу
+    auto* aboutLabel = new QLabel(T("dialog.about.text"), settingsPage);
+    aboutLabel->setWordWrap(true);
+    aboutLabel->setTextFormat(Qt::RichText);
+    aboutLabel->setStyleSheet("color: #888; font-size: 9pt;");
+    sLay->addWidget(aboutLabel);
 
     m_contentStack->addWidget(settingsPage);
 
@@ -210,8 +246,31 @@ StartPage::StartPage(QWidget* parent) : QWidget(parent) {
         QSettings s("FreeOffice", "FreeOffice");
         s.setValue("security/autoLockMin", t.toInt());
     });
-    connect(aboutBtn, &QPushButton::clicked, this, [this](){
-        new NotificationPopup(T("dialog.about.text"), this);
+    connect(autoUpdateCheck, &QCheckBox::toggled, this, [updateDaysEdit](bool on){
+        QSettings s("FreeOffice", "FreeOffice");
+        s.setValue("updates/autoCheck", on);
+        updateDaysEdit->setEnabled(on);
+    });
+    connect(updateDaysEdit, &QLineEdit::textChanged, this, [](const QString& t){
+        QSettings s("FreeOffice", "FreeOffice");
+        s.setValue("updates/days", t.toInt());
+    });
+    connect(updateBtn, &QPushButton::clicked, this, [this](){
+        new NotificationPopup("Checking for updates...", this);
+    });
+    connect(autostartCheck, &QCheckBox::toggled, this, [](bool on){
+        const QString path = QDir::homePath() + "/.config/autostart/freeoffice.desktop";
+        if (on) {
+            QDir().mkpath(QDir::homePath() + "/.config/autostart");
+            QFile f(path);
+            if (f.open(QIODevice::WriteOnly)) {
+                f.write("[Desktop Entry]\nType=Application\nName=FreeOffice\n"
+                        "Exec=sh -c 'cd \"$(dirname \"%k\")\" && ./freeoffice.sh'\n"
+                        "Terminal=false\nX-GNOME-Autostart-enabled=true\n");
+            }
+        } else {
+            QFile::remove(path);
+        }
     });
 
     connect(m_recent, &QListWidget::itemDoubleClicked, this, [this](QListWidgetItem* it){

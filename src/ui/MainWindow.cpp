@@ -49,9 +49,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent) {
     fileMenu->addSeparator();
     fileMenu->addAction(T("file.exit"),   QKeySequence("Ctrl+Q"),       this, &QWidget::close);
 
-    auto* helpMenu = menuBar()->addMenu(T("menu.help"));
-    helpMenu->addAction(T("dialog.about"), this, &MainWindow::onAbout);
-
     m_root = new QStackedWidget(this);
     setCentralWidget(m_root);
 
@@ -263,10 +260,6 @@ void MainWindow::onSaveAs() {
     }
     int idx = m_tabs->indexOf(w);
     if (idx >= 0) m_tabs->setTabText(idx, QFileInfo(path).fileName());
-}
-
-void MainWindow::onAbout() {
-    new NotificationPopup(T("dialog.about.text"), this);
 }
 
 void MainWindow::onThemeChanged(const QString& name) {

@@ -7,11 +7,24 @@
 #include <QFormLayout>
 #include <QMessageBox>
 #include <QSslSocket>
+#include <QTabWidget>
 
 MailView::MailView(QWidget* parent) : QWidget(parent) {
     auto* lay = new QVBoxLayout(this);
     lay->setContentsMargins(16, 16, 16, 16);
     lay->setSpacing(8);
+
+    auto* top = new QHBoxLayout;
+    auto* lbl = new QLabel("Mail", this);
+    lbl->setStyleSheet("font-size: 16pt; font-weight: bold;");
+    top->addWidget(lbl);
+    top->addStretch();
+    m_exitBtn = new QPushButton("Exit", this);
+    m_exitBtn->setStyleSheet(
+        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; border-radius: 3px; border: none; }");
+    connect(m_exitBtn, &QPushButton::clicked, this, &MailView::onExit);
+    top->addWidget(m_exitBtn);
+    lay->addLayout(top);
 
     auto& env = PortableEnv::instance();
 
@@ -36,6 +49,9 @@ MailView::MailView(QWidget* parent) : QWidget(parent) {
     lay->addWidget(m_body, 1);
 
     m_send = new QPushButton("Send", this);
+    m_send->setStyleSheet(
+        "QPushButton { background: #27ae60; color: white; padding: 8px 16px; border-radius: 4px; border: none; font-weight: 600; }"
+        "QPushButton:hover { background: #2ecc71; }");
     lay->addWidget(m_send);
 
     connect(m_send, &QPushButton::clicked, this, &MailView::onSend);
@@ -49,7 +65,7 @@ void MailView::onSend() {
     env.set("SMTP_PASS", m_pass->text());
 
     if (m_host->text().isEmpty() || m_to->text().isEmpty()) {
-        QMessageBox::warning(this, "Mail", "Заполните host и получателя");
+        QMessageBox::warning(this, "Mail", "Fill host and recipient");
         return;
     }
     m_sock = new QSslSocket(this);
@@ -68,6 +84,16 @@ void MailView::onSend() {
         m_sock->flush();
     });
     connect(m_sock, &QSslSocket::errorOccurred, this, [this](QAbstractSocket::SocketError){
-        QMessageBox::warning(this, "Mail", "Ошибка SMTP: " + m_sock->errorString());
+        QMessageBox::warning(this, "Mail", "SMTP error: " + m_sock->errorString());
     });
+}
+
+void MailView::onExit() {
+    if (parentWidget()) {
+        if (auto* tab = qobject_cast<QTabWidget*>(parentWidget()->parentWidget())) {
+            int idx = tab->indexOf(this);
+            if (idx >= 0) tab->removeTab(idx);
+        }
+    }
+    deleteLater();
 }

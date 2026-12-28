@@ -43,7 +43,6 @@ CalcView::CalcView(CalcDocument* doc, QWidget* parent)
     lay->setContentsMargins(0, 0, 0, 0);
     lay->setSpacing(0);
 
-    // своя панель только для таблицы
     auto* bar = new QHBoxLayout;
     bar->setContentsMargins(8, 4, 8, 4);
     auto* pageCombo = new QComboBox(this);
@@ -51,8 +50,8 @@ CalcView::CalcView(CalcDocument* doc, QWidget* parent)
     pageCombo->addItem("A3", "A3");
     pageCombo->addItem("Letter", "Letter");
     bar->addWidget(pageCombo);
-    auto* btnMerge = new QPushButton("Объединить ячейки", this);
-    auto* btnUnmerge = new QPushButton("Разъединить", this);
+    auto* btnMerge = new QPushButton("Merge cells", this);
+    auto* btnUnmerge = new QPushButton("Unmerge", this);
     bar->addWidget(btnMerge);
     bar->addWidget(btnUnmerge);
     bar->addStretch();

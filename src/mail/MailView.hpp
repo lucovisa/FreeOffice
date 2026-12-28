@@ -11,6 +11,7 @@ public:
     explicit MailView(QWidget* parent = nullptr);
 private slots:
     void onSend();
+    void onExit();
 private:
     QLineEdit* m_host = nullptr;
     QLineEdit* m_port = nullptr;
@@ -20,6 +21,6 @@ private:
     QLineEdit* m_subject = nullptr;
     QTextEdit* m_body = nullptr;
     QPushButton* m_send = nullptr;
+    QPushButton* m_exitBtn = nullptr;
     QSslSocket* m_sock = nullptr;
-    QStringList m_queue;
 };

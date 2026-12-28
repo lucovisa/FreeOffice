@@ -5,13 +5,13 @@
 #include <QHBoxLayout>
 #include <QTimer>
 #include <QGraphicsDropShadowEffect>
-#include <QScreen>
-#include <QGuiApplication>
 #include <QApplication>
 
 NotificationPopup::NotificationPopup(const QString& text, QWidget* parent)
-    : QWidget(parent, Qt::Popup | Qt::FramelessWindowHint) {
+    : QWidget(parent, Qt::SubWindow | Qt::FramelessWindowHint) {
     setAttribute(Qt::WA_TranslucentBackground);
+    setAttribute(Qt::WA_TransparentForMouseEvents, false);
+
     auto* card = new QWidget(this);
     card->setStyleSheet(
         "QWidget { background: #2d2d30; color: #d4d4d4; border: 1px solid #3c3c3c; border-radius: 8px; }");
@@ -37,8 +37,10 @@ NotificationPopup::NotificationPopup(const QString& text, QWidget* parent)
     card->setGraphicsEffect(shadow);
 
     adjustSize();
-    const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
-    move(screen.center().x() - width() / 2, screen.bottom() - height() - 60);
+    if (parent) {
+        const QRect pr = parent->rect();
+        move(pr.center().x() - width() / 2, pr.bottom() - height() - 20);
+    }
 
     QTimer::singleShot(4000, this, &QWidget::close);
     show();

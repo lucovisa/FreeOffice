@@ -5,6 +5,7 @@
 #include <QCryptographicHash>
 #include <QMessageAuthenticationCode>
 #include <QDir>
+#include <QFileDialog>
 #include <openssl/evp.h>
 #include <openssl/rand.h>
 
@@ -19,9 +20,17 @@ PasswordManager::PasswordManager(QWidget* parent) : QWidget(parent) {
     lay->setContentsMargins(16, 16, 16, 16);
     lay->setSpacing(8);
 
+    auto* top = new QHBoxLayout;
     auto* lbl = new QLabel("Password Manager (AES-256-GCM)", this);
     lbl->setStyleSheet("font-size: 16pt; font-weight: bold;");
-    lay->addWidget(lbl);
+    top->addWidget(lbl);
+    top->addStretch();
+    m_exitBtn = new QPushButton("Exit", this);
+    m_exitBtn->setStyleSheet(
+        "QPushButton { background: #c0392b; color: white; padding: 4px 12px; border-radius: 3px; border: none; }");
+    connect(m_exitBtn, &QPushButton::clicked, this, &PasswordManager::onExit);
+    top->addWidget(m_exitBtn);
+    lay->addLayout(top);
 
     m_master = new QLineEdit(this);
     m_master->setEchoMode(QLineEdit::Password);
@@ -31,6 +40,8 @@ PasswordManager::PasswordManager(QWidget* parent) : QWidget(parent) {
     auto* row = new QHBoxLayout;
     m_unlockBtn = new QPushButton("Unlock", this);
     m_lockBtn   = new QPushButton("Lock", this);
+    m_unlockBtn->setStyleSheet("QPushButton { background: #27ae60; color: white; padding: 6px 14px; border-radius: 3px; border: none; }");
+    m_lockBtn->setStyleSheet("QPushButton { background: #7f8c8d; color: white; padding: 6px 14px; border-radius: 3px; border: none; }");
     row->addWidget(m_unlockBtn);
     row->addWidget(m_lockBtn);
     lay->addLayout(row);
@@ -41,19 +52,27 @@ PasswordManager::PasswordManager(QWidget* parent) : QWidget(parent) {
     m_list = new QListWidget(this);
     lay->addWidget(m_list, 1);
 
-    auto* top = new QHBoxLayout;
+    auto* top2 = new QHBoxLayout;
     m_name = new QLineEdit(this); m_name->setPlaceholderText("Name");
     m_user = new QLineEdit(this); m_user->setPlaceholderText("User");
     m_pass = new QLineEdit(this); m_pass->setPlaceholderText("Password"); m_pass->setEchoMode(QLineEdit::Password);
-    top->addWidget(m_name); top->addWidget(m_user); top->addWidget(m_pass);
-    lay->addLayout(top);
+    top2->addWidget(m_name); top2->addWidget(m_user); top2->addWidget(m_pass);
+    lay->addLayout(top2);
 
     auto* bot = new QHBoxLayout;
     m_addBtn = new QPushButton("Add", this);
     m_removeBtn = new QPushButton("Remove", this);
     m_copyBtn = new QPushButton("Copy password", this);
+    m_addBtn->setStyleSheet("QPushButton { background: #27ae60; color: white; padding: 6px 14px; border-radius: 3px; border: none; }");
+    m_removeBtn->setStyleSheet("QPushButton { background: #c0392b; color: white; padding: 6px 14px; border-radius: 3px; border: none; }");
+    m_copyBtn->setStyleSheet("QPushButton { background: #7f8c8d; color: white; padding: 6px 14px; border-radius: 3px; border: none; }");
     bot->addWidget(m_addBtn); bot->addWidget(m_removeBtn); bot->addWidget(m_copyBtn);
     lay->addLayout(bot);
+
+    m_loadEnvBtn = new QPushButton("Load .env", this);
+    m_loadEnvBtn->setStyleSheet("QPushButton { background: #7f8c8d; color: white; padding: 6px 14px; border-radius: 3px; border: none; }");
+    connect(m_loadEnvBtn, &QPushButton::clicked, this, &PasswordManager::onLoadEnv);
+    lay->addWidget(m_loadEnvBtn);
 
     connect(m_addBtn, &QPushButton::clicked, this, &PasswordManager::onAdd);
     connect(m_removeBtn, &QPushButton::clicked, this, &PasswordManager::onRemove);
@@ -163,7 +182,7 @@ void PasswordManager::loadVault() {
     QByteArray key = deriveKey(m_master->text(), salt);
     QByteArray plain = decryptAesGcm(cipher, key, iv);
     if (plain.isEmpty()) {
-        QMessageBox::warning(this, "Vault", "Неверный мастер-пароль или файл поврежден");
+        QMessageBox::warning(this, "Vault", "Wrong master password or corrupted file");
         return;
     }
     m_entries = QJsonDocument::fromJson(plain).array();
@@ -229,4 +248,21 @@ void PasswordManager::onCopyPassword() {
     const int row = m_list->currentRow();
     if (row < 0 || row >= m_entries.size()) return;
     QGuiApplication::clipboard()->setText(m_entries[row].toObject().value("pass").toString());
+}
+
+void PasswordManager::onExit() {
+    if (parentWidget()) {
+        if (auto* tab = qobject_cast<QTabWidget*>(parentWidget()->parentWidget())) {
+            int idx = tab->indexOf(this);
+            if (idx >= 0) tab->removeTab(idx);
+        }
+    }
+    deleteLater();
+}
+
+void PasswordManager::onLoadEnv() {
+    const QString path = QFileDialog::getOpenFileName(this, "Load .env", {}, "Env files (*.env)");
+    if (path.isEmpty()) return;
+    PortableEnv::instance().load(path);
+    QMessageBox::information(this, "Vault", "Loaded .env: " + path);
 }

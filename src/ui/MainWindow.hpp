@@ -29,7 +29,6 @@ private slots:
     void onOpen();
     void onSave();
     void onSaveAs();
-    void onAbout();
     void onThemeChanged(const QString& name);
     void onFontChanged(const QString& family, int size);
     void onLanguageChanged(const QString& code);
