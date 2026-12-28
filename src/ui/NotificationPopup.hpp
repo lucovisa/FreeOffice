@@ -41,7 +41,7 @@ public:
         card->setGraphicsEffect(shadow);
 
         adjustSize();
-        auto* screen = QGuiApplication::primaryScreen()->availableGeometry();
+        const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
         move(screen.center().x() - width() / 2, screen.bottom() - height() - 60);
 
         QTimer::singleShot(4000, this, &QWidget::close);
