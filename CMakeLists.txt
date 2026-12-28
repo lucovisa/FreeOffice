@@ -34,6 +34,7 @@ set(SOURCES
     src/ui/MainWindow.cpp
     src/ui/StartPage.cpp
     src/ui/Ribbon.cpp
+    src/ui/NotificationPopup.cpp
     src/modules/ModuleDocument.cpp
     src/modules/CalendarView.cpp
     src/modules/NoteView.cpp
